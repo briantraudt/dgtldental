@@ -1,4 +1,4 @@
-import type { Env } from "./env.ts";
+import type { Env } from "./env";
 
 function escapeHtml(value: string): string {
   return value

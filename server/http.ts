@@ -1,5 +1,5 @@
-import { readEnv } from "./env.ts";
-import { corsHeaders, handleAsk, handleCheckout, handleConfirm, handlePortal, handleScrape, handleWebhook, handleWidgetChat, handleWidgetHeader, handleWidgetLead, type RequestContext } from "./handlers.ts";
+import { readEnv } from "./env";
+import { corsHeaders, handleAsk, handleCheckout, handleConfirm, handlePortal, handleScrape, handleWebhook, handleWidgetChat, handleWidgetHeader, handleWidgetLead, type RequestContext } from "./handlers";
 
 type NodeRequest = {
   method?: string;
@@ -22,7 +22,7 @@ function applyCors(res: NodeResponse) {
 
 async function readRaw(req: NodeRequest): Promise<Buffer> {
   const chunks: Buffer[] = [];
-  for await (const chunk of req as AsyncIterable<Buffer>) chunks.push(Buffer.from(chunk));
+  for await (const chunk of req as unknown as AsyncIterable<Buffer>) chunks.push(Buffer.from(chunk));
   return Buffer.concat(chunks);
 }
 

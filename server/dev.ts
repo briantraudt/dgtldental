@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { existsSync, readFileSync } from "node:fs";
-import { routes } from "./http.ts";
+import { routes } from "./http";
 
 function loadEnvFile(path: string) {
   if (!existsSync(path)) return;

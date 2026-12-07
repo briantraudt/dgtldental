@@ -1,5 +1,5 @@
 import type Stripe from "stripe";
-import { answerFromKnowledge, type Knowledge } from "./answer.ts";
+import { answerFromKnowledge, type Knowledge } from "./answer";
 import {
   customerIdFromCharge,
   idOf,
@@ -9,13 +9,13 @@ import {
   stripeClient,
   syncCustomerAlert,
   syncSubscription,
-} from "./billing.ts";
-import { sendLeadEmail } from "./email.ts";
-import { answerEducation } from "./education.ts";
-import { fail, type ApiResult, type Env } from "./env.ts";
-import { REDACTED_VISITOR_TEXT, redactLeadReason, redactVisitorText } from "./guard.ts";
-import { scrapePractice } from "./scrape.ts";
-import { requireUser, rpc } from "./supabase.ts";
+} from "./billing";
+import { sendLeadEmail } from "./email";
+import { answerEducation } from "./education";
+import { fail, type ApiResult, type Env } from "./env";
+import { REDACTED_VISITOR_TEXT, redactLeadReason, redactVisitorText } from "./guard";
+import { scrapePractice } from "./scrape";
+import { requireUser, rpc } from "./supabase";
 
 type Headers = Record<string, string | string[] | undefined>;
 
@@ -25,6 +25,14 @@ export type RequestContext = {
   headers: Headers;
   rawBody?: string | Buffer;
 };
+
+function subscriptionIdFromInvoice(invoice: Stripe.Invoice): string | null {
+  const legacy = invoice as Stripe.Invoice & { subscription?: unknown };
+  const direct = idOf(legacy.subscription);
+  if (direct) return direct;
+  const parent = invoice.parent as { subscription_details?: { subscription?: unknown } } | null;
+  return idOf(parent?.subscription_details?.subscription);
+}
 
 function header(headers: Headers, name: string): string {
   const value = headers[name] ?? headers[name.toLowerCase()];
@@ -199,13 +207,13 @@ export async function handleWebhook(env: Env, req: RequestContext): Promise<ApiR
     }
     case "invoice.paid": {
       const invoice = event.data.object as Stripe.Invoice;
-      const subscriptionId = idOf(invoice.subscription);
+      const subscriptionId = subscriptionIdFromInvoice(invoice);
       if (subscriptionId) await syncSubscription(env, await stripe.subscriptions.retrieve(subscriptionId), "");
       break;
     }
     case "invoice.payment_failed": {
       const invoice = event.data.object as Stripe.Invoice;
-      const subscriptionId = idOf(invoice.subscription);
+      const subscriptionId = subscriptionIdFromInvoice(invoice);
       if (subscriptionId) {
         await syncSubscription(
           env,

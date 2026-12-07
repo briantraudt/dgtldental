@@ -1,4 +1,4 @@
-import { isAdviceRequest, isEmergency } from "./guard.ts";
+import { isAdviceRequest, isEmergency } from "./guard";
 
 export type EducationAnswer = {
   text: string;
