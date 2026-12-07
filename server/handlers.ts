@@ -1,5 +1,5 @@
 import type Stripe from "stripe";
-import { answerFromKnowledge, type Knowledge } from "./answer";
+import { answerFromKnowledge, type Knowledge } from "./answer.js";
 import {
   customerIdFromCharge,
   idOf,
@@ -9,13 +9,13 @@ import {
   stripeClient,
   syncCustomerAlert,
   syncSubscription,
-} from "./billing";
-import { sendLeadEmail } from "./email";
-import { answerEducation } from "./education";
-import { fail, type ApiResult, type Env } from "./env";
-import { REDACTED_VISITOR_TEXT, redactLeadReason, redactVisitorText } from "./guard";
-import { scrapePractice } from "./scrape";
-import { requireUser, rpc } from "./supabase";
+} from "./billing.js";
+import { sendLeadEmail } from "./email.js";
+import { answerEducation } from "./education.js";
+import { fail, type ApiResult, type Env } from "./env.js";
+import { REDACTED_VISITOR_TEXT, redactLeadReason, redactVisitorText } from "./guard.js";
+import { scrapePractice } from "./scrape.js";
+import { requireUser, rpc } from "./supabase.js";
 
 type Headers = Record<string, string | string[] | undefined>;
 

@@ -1,4 +1,4 @@
-import { routes } from "../../server/http";
+import { routes } from "../../server/http.js";
 
 export const config = { api: { bodyParser: false } };
 

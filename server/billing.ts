@@ -1,6 +1,6 @@
 import Stripe from "stripe";
-import type { Env } from "./env";
-import { rpc } from "./supabase";
+import type { Env } from "./env.js";
+import { rpc } from "./supabase.js";
 
 const LOOKUP_KEY = "dgtl_location_monthly_99";
 

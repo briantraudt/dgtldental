@@ -1,4 +1,4 @@
-import { isAdviceRequest, isEmergency } from "./guard";
+import { isAdviceRequest, isEmergency } from "./guard.js";
 
 export type QaPair = { question: string; answer: string };
 

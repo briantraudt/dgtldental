@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { answerFromKnowledge } from "./answer";
-import { answerEducation } from "./education";
-import { redactLeadReason, redactVisitorText } from "./guard";
-import { extractPractice, scrapePractice, validatePublicHttpUrl } from "./scrape";
+import { answerFromKnowledge } from "./answer.js";
+import { answerEducation } from "./education.js";
+import { redactLeadReason, redactVisitorText } from "./guard.js";
+import { extractPractice, scrapePractice, validatePublicHttpUrl } from "./scrape.js";
 import { readFileSync } from "node:fs";
 
 const office = {

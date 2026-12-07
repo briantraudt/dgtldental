@@ -1,5 +1,5 @@
-import { readEnv } from "./env";
-import { corsHeaders, handleAsk, handleCheckout, handleConfirm, handlePortal, handleScrape, handleWebhook, handleWidgetChat, handleWidgetHeader, handleWidgetLead, type RequestContext } from "./handlers";
+import { readEnv } from "./env.js";
+import { corsHeaders, handleAsk, handleCheckout, handleConfirm, handlePortal, handleScrape, handleWebhook, handleWidgetChat, handleWidgetHeader, handleWidgetLead, type RequestContext } from "./handlers.js";
 
 type NodeRequest = {
   method?: string;

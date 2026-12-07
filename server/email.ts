@@ -1,4 +1,4 @@
-import type { Env } from "./env";
+import type { Env } from "./env.js";
 
 function escapeHtml(value: string): string {
   return value

@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { Env } from "./env";
+import type { Env } from "./env.js";
 
 export function anonClient(env: Env): SupabaseClient {
   if (!env.supabaseAnonKey) {
