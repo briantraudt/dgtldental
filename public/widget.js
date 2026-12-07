@@ -38,7 +38,7 @@
   panel.hidden = true;
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-label", "Office chat");
-  panel.style.cssText = "position:absolute;right:0;bottom:58px;width:min(360px,calc(100vw - 32px));height:520px;background:white;border:1px solid " + colors.line + ";border-radius:16px;box-shadow:0 16px 50px rgba(20,28,50,.2);display:flex;flex-direction:column;overflow:hidden;";
+  panel.style.cssText = "position:absolute;right:0;bottom:58px;width:min(360px,calc(100vw - 32px));height:520px;background:white;border:1px solid " + colors.line + ";border-radius:16px;box-shadow:0 16px 50px rgba(20,28,50,.2);flex-direction:column;overflow:hidden;display:none;";
   root.appendChild(panel);
 
   var header = document.createElement("div");
@@ -115,9 +115,15 @@
     });
   }
 
+  function setOpen(open) {
+    panel.hidden = !open;
+    panel.style.display = open ? "flex" : "none";
+    button.hidden = open;
+    button.style.display = open ? "none" : "";
+  }
+
   button.addEventListener("click", function () {
-    panel.hidden = false;
-    button.hidden = true;
+    setOpen(true);
     if (!log.childElementCount) {
       post("/api/widget/header", { clinicId: clinicId }).then(function (result) {
         var name = result.header && result.header.name ? result.header.name : "this office";
@@ -130,8 +136,7 @@
   });
 
   header.querySelector("button").addEventListener("click", function () {
-    panel.hidden = true;
-    button.hidden = false;
+    setOpen(false);
   });
 
   form.addEventListener("submit", function (event) {

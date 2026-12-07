@@ -91,6 +91,9 @@ export async function handleCheckout(env: Env, req: RequestContext): Promise<Api
   if (status === "trialing" || status === "active") {
     return { status: 200, body: { alreadyActive: true } };
   }
+  if (status === "past_due" || status === "unpaid" || status === "paused") {
+    return { status: 200, body: { needsBilling: true } };
+  }
 
   const stripe = stripeClient(env);
   const email = session.user.email || String(clinic.email || "");

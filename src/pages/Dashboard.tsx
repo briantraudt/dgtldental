@@ -107,7 +107,12 @@ export default function Dashboard() {
     setBusy(true);
     setError("");
     try {
-      const result = await api<{ url?: string }>("/api/checkout", { clinicId: clinic.clinic_id });
+      const result = await api<{ url?: string; needsBilling?: boolean }>("/api/checkout", { clinicId: clinic.clinic_id });
+      if (result.needsBilling) {
+        const portalResult = await api<{ url: string }>("/api/portal", { clinicId: clinic.clinic_id });
+        window.location.href = portalResult.url;
+        return;
+      }
       if (result.url) window.location.href = result.url;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Checkout failed.");
@@ -159,7 +164,8 @@ export default function Dashboard() {
   async function addQa(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!clinic) return;
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const { error: insertError } = await practiceDb().from("custom_qa_pairs").insert({
       clinic_id: clinic.clinic_id,
       question: form.get("question"),
@@ -167,7 +173,7 @@ export default function Dashboard() {
     });
     if (insertError) setError(insertError.message);
     else {
-      event.currentTarget.reset();
+      formElement.reset();
       setVersion((value) => value + 1);
     }
   }
@@ -295,7 +301,12 @@ export default function Dashboard() {
           {active || clinic.stripe_customer_id ? (
             <Button type="button" onClick={portal} disabled={busy}>Manage billing</Button>
           ) : null}
-          {!active && <Button type="button" onClick={checkout} disabled={busy}>Start 14-day trial</Button>}
+          {!active && !["past_due", "unpaid", "paused"].includes(clinic.subscription_status || "") && (
+            <Button type="button" onClick={checkout} disabled={busy}>Start 14-day trial</Button>
+          )}
+          {["past_due", "unpaid", "paused"].includes(clinic.subscription_status || "") && (
+            <p className="text-sm">This location’s payment needs attention. Update the card in billing. A new trial is not started on top of that subscription.</p>
+          )}
         </TabsContent>
       </Tabs>
     </AppShell>
