@@ -486,8 +486,8 @@ It can answer any dental question, connect to your scheduling system for online 
             type: 'explanation', 
             content: (
               <TypewriterText 
-                text={`Standard installation takes minutes. We give you a tiny snippet of code your web person can add, or we can do it for you.
-Our pricing is really simple. It costs $99/month for our basic service with no setup fee. Cancel anytime.`}
+                text={`You install it yourself in a few minutes. We give you one line of code to paste on your site.
+It is $99/month per location, with a 14-day free trial and no setup fee. Cancel anytime.`}
                 onComplete={() => setState('ask_setup')}
               />
             )
@@ -661,8 +661,7 @@ Have a great day! 😊`}
   const handleReturningYes = () => {
     triggerHaptic('medium');
     addUserMessage("Yes, let's do it!");
-    processedStates.current.clear();
-    setState('show_excited');
+    window.location.href = "/signup";
   };
 
   const handleReturningNo = () => {
@@ -760,7 +759,7 @@ Have a great day! 😊`}
   const handleSetupYes = () => {
     triggerHaptic('medium');
     addUserMessage("Yes, let's do it");
-    setState('show_excited');
+    window.location.href = "/signup";
   };
 
   const handleSetupNo = () => {
@@ -772,7 +771,7 @@ Have a great day! 😊`}
   const handleBackToSetup = () => {
     triggerHaptic('medium');
     addUserMessage("Actually, let's set it up");
-    setState('ask_name');
+    window.location.href = "/signup";
   };
 
   const handleNotDentalTryDemo = () => {
@@ -1112,7 +1111,7 @@ Have a great day! 😊`}
         return (
           <QuickReplyButtons
             options={[
-              { label: "Yes, let's do it", onClick: handleSetupYes, primary: true },
+              { label: "Start free trial", onClick: handleSetupYes, primary: true },
               { label: "Not right now", onClick: handleSetupNo },
             ]}
           />

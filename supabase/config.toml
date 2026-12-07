@@ -18,3 +18,9 @@ verify_jwt = false
 
 [functions.send-prospect]
 verify_jwt = false
+
+[functions.register-practice]
+verify_jwt = false
+
+[functions.notify-lead]
+verify_jwt = false

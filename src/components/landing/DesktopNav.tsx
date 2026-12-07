@@ -28,6 +28,8 @@ const DesktopNav = () => {
   return (
     <>
       <nav className="flex items-center gap-6">
+        <a href="/ask" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Dental Q&A</a>
+        <a href="/signup" className="text-sm font-medium text-primary hover:text-primary/80 transition-colors">Start free trial</a>
         {menuItems.map((item) => (
           <button
             key={item.id}
@@ -78,8 +80,8 @@ const DesktopNav = () => {
             <div className="border-t border-border pt-6">
               <ul className="space-y-4">
                 {[
+                  '14-day free trial',
                   'No setup fee',
-                  'Customizations and Integrations Available',
                   'Cancel anytime'
                 ].map((item, i) => (
                   <li key={i} className="flex items-center gap-3 text-[15px] text-foreground/80">
@@ -91,6 +93,7 @@ const DesktopNav = () => {
                 ))}
               </ul>
             </div>
+            <a href="/signup" className="block text-center py-3 rounded-xl bg-primary text-primary-foreground text-sm font-medium">Start 14-day free trial</a>
           </div>
         </DialogContent>
       </Dialog>
