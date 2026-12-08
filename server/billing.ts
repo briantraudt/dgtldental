@@ -2,13 +2,24 @@ import Stripe from "stripe";
 import type { Env } from "./env.js";
 import { rpc } from "./supabase.js";
 
-const LOOKUP_KEY = "dgtl_location_monthly_99";
+export const LOCATION_PRICE_LOOKUP_KEY = "dgtl_location_monthly_99";
+const LOOKUP_KEY = LOCATION_PRICE_LOOKUP_KEY;
+
+export function isLiveStripeKey(key: string): boolean {
+  return key.startsWith("sk_live_") || key.startsWith("rk_live_");
+}
 
 export function stripeClient(env: Env): Stripe {
   const key = env.stripeSecretKey;
   if (!key) throw new Error("STRIPE_SECRET_KEY is not set");
+  if (isLiveStripeKey(key)) {
+    if (env.allowLiveStripe !== "true") {
+      throw new Error("Refusing to use a live Stripe key. Set STRIPE_ALLOW_LIVE=true to allow it.");
+    }
+    return new Stripe(key);
+  }
   if (!key.includes("_test_")) {
-    throw new Error("Refusing to use a live Stripe key. Use a test key.");
+    throw new Error("Refusing to use this Stripe key.");
   }
   return new Stripe(key);
 }
@@ -40,9 +51,9 @@ export async function locationPriceId(stripe: Stripe): Promise<string> {
 }
 
 export async function portalConfigurationId(stripe: Stripe): Promise<string> {
-  const existing = await stripe.billingPortal.configurations.list({ limit: 10 });
-  const tagged = existing.data.find((item) => item.metadata?.dgtl === "location" && item.active);
-  if (tagged) return tagged.id;
+  for await (const item of stripe.billingPortal.configurations.list({ limit: 100 })) {
+    if (item.metadata?.dgtl === "location" && item.active) return item.id;
+  }
 
   const created = await stripe.billingPortal.configurations.create({
     metadata: { dgtl: "location" },
