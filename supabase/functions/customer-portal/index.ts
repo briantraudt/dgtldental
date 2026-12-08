@@ -23,6 +23,13 @@ serve(async (req) => {
 
     const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
     if (!stripeKey) throw new Error("STRIPE_SECRET_KEY is not set");
+    const liveKey = stripeKey.startsWith("sk_live_") || stripeKey.startsWith("rk_live_");
+    if (liveKey && Deno.env.get("STRIPE_ALLOW_LIVE") !== "true") {
+      throw new Error("Refusing to use a live Stripe key. Set STRIPE_ALLOW_LIVE=true to allow it.");
+    }
+    if (!liveKey && !stripeKey.includes("_test_")) {
+      throw new Error("Refusing to use this Stripe key.");
+    }
     logStep("Stripe key verified");
 
     // Initialize Supabase client with the service role key

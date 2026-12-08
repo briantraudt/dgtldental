@@ -7,6 +7,7 @@ export type Env = {
   resendApiKey: string;
   resendFrom: string;
   checkoutMode: string;
+  allowLiveStripe: string;
 };
 
 function clean(value: string | undefined): string {
@@ -23,6 +24,7 @@ export function readEnv(source: Record<string, string | undefined> = process.env
     resendApiKey: source.RESEND_API_KEY || "",
     resendFrom: source.RESEND_FROM || "DGTL Dental <noreply@goodbusinesshq.com>",
     checkoutMode: clean(source.CHECKOUT_MODE),
+    allowLiveStripe: clean(source.STRIPE_ALLOW_LIVE),
   };
 }
 
