@@ -6,6 +6,7 @@ export type Env = {
   stripeWebhookSecret: string;
   resendApiKey: string;
   resendFrom: string;
+  checkoutMode: string;
 };
 
 function clean(value: string | undefined): string {
@@ -21,6 +22,7 @@ export function readEnv(source: Record<string, string | undefined> = process.env
     stripeWebhookSecret: source.STRIPE_WEBHOOK_SECRET || "",
     resendApiKey: source.RESEND_API_KEY || "",
     resendFrom: source.RESEND_FROM || "DGTL Dental <noreply@goodbusinesshq.com>",
+    checkoutMode: clean(source.CHECKOUT_MODE),
   };
 }
 

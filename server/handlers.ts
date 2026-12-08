@@ -83,6 +83,15 @@ async function ownedClinic(env: Env, authorization: string | undefined, clinicId
 }
 
 export async function handleCheckout(env: Env, req: RequestContext): Promise<ApiResult> {
+  if (env.checkoutMode === "coming_soon") {
+    return {
+      status: 200,
+      body: {
+        comingSoon: true,
+        message: "Paid signup is not open yet. Email hello@dgtldental.com and we will set your office up.",
+      },
+    };
+  }
   const clinicId = String(req.body.clinicId || "");
   const owned = await ownedClinic(env, header(req.headers, "authorization"), clinicId);
   if ("error" in owned && owned.error) return owned.error;

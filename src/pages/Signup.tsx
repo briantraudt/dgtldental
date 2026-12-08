@@ -7,6 +7,8 @@ import { Label } from "@/components/ui/label";
 import { supabase, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/integrations/supabase/client";
 import { api } from "@/lib/api";
 
+const checkoutComingSoon = import.meta.env.VITE_CHECKOUT_MODE === "coming_soon";
+
 export default function Signup() {
   const navigate = useNavigate();
   const [form, setForm] = useState({ fullName: "", practiceName: "", email: "", phone: "", password: "" });
@@ -37,7 +39,10 @@ export default function Signup() {
       const signedIn = await supabase.auth.signInWithPassword({ email: form.email.trim(), password: form.password });
       if (signedIn.error) throw signedIn.error;
 
-      const checkout = await api<{ url?: string; alreadyActive?: boolean }>("/api/checkout", { clinicId: created.clinicId });
+      const checkout = await api<{ url?: string; alreadyActive?: boolean; comingSoon?: boolean }>("/api/checkout", { clinicId: created.clinicId });
+      if (checkout.comingSoon) {
+        throw new Error("Paid signup is not open yet. Email hello@dgtldental.com and we will set your office up.");
+      }
       if (checkout.url) {
         window.location.href = checkout.url;
         return;
@@ -51,11 +56,16 @@ export default function Signup() {
 
   return (
     <AppShell>
-      <h1 className="text-3xl font-light tracking-tight">Start your 14-day free trial</h1>
+      <h1 className="text-3xl font-light tracking-tight">{checkoutComingSoon ? "Signup is opening soon" : "Start your 14-day free trial"}</h1>
       <p className="mt-3 text-muted-foreground leading-relaxed">
-        $99 a month per location after the trial. No setup fee. A card is required, and you can cancel in the billing portal before the trial ends.
+        {checkoutComingSoon
+          ? "Paid signup is not open yet. Email hello@dgtldental.com and we will set your office up. The plan will be $99 a month per location, with a 14-day free trial and no setup fee."
+          : "$99 a month per location after the trial. No setup fee. A card is required, and you can cancel in the billing portal before the trial ends."}
       </p>
-      <form onSubmit={onSubmit} className="mt-8 space-y-4">
+      {checkoutComingSoon ? (
+        <a href="mailto:hello@dgtldental.com" className="mt-8 inline-flex rounded-xl bg-primary px-4 py-3 text-sm text-primary-foreground">Email hello@dgtldental.com</a>
+      ) : null}
+      <form onSubmit={onSubmit} className={`mt-8 space-y-4 ${checkoutComingSoon ? "hidden" : ""}`}>
         <Field label="Your name" value={form.fullName} onChange={(value) => set("fullName", value)} />
         <Field label="Practice name" value={form.practiceName} onChange={(value) => set("practiceName", value)} />
         <Field label="Office phone" value={form.phone} onChange={(value) => set("phone", value)} type="tel" />

@@ -107,7 +107,12 @@ export default function Dashboard() {
     setBusy(true);
     setError("");
     try {
-      const result = await api<{ url?: string; needsBilling?: boolean }>("/api/checkout", { clinicId: clinic.clinic_id });
+      const result = await api<{ url?: string; needsBilling?: boolean; comingSoon?: boolean }>("/api/checkout", { clinicId: clinic.clinic_id });
+      if (result.comingSoon) {
+        setError("Paid signup is not open yet. Email hello@dgtldental.com.");
+        setBusy(false);
+        return;
+      }
       if (result.needsBilling) {
         const portalResult = await api<{ url: string }>("/api/portal", { clinicId: clinic.clinic_id });
         window.location.href = portalResult.url;
@@ -301,9 +306,11 @@ export default function Dashboard() {
           {active || clinic.stripe_customer_id ? (
             <Button type="button" onClick={portal} disabled={busy}>Manage billing</Button>
           ) : null}
-          {!active && !["past_due", "unpaid", "paused"].includes(clinic.subscription_status || "") && (
+          {import.meta.env.VITE_CHECKOUT_MODE === "coming_soon" ? (
+            <p className="text-sm">Paid signup is not open yet. Email <a className="text-primary" href="mailto:hello@dgtldental.com">hello@dgtldental.com</a>.</p>
+          ) : !active && !["past_due", "unpaid", "paused"].includes(clinic.subscription_status || "") ? (
             <Button type="button" onClick={checkout} disabled={busy}>Start 14-day trial</Button>
-          )}
+          ) : null}
           {["past_due", "unpaid", "paused"].includes(clinic.subscription_status || "") && (
             <p className="text-sm">This location’s payment needs attention. Update the card in billing. A new trial is not started on top of that subscription.</p>
           )}
