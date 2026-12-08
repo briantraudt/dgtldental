@@ -54,6 +54,8 @@ const MobileMenu = () => {
             </SheetTitle>
           </SheetHeader>
           <nav className="space-y-1">
+            <a href="/signup" onClick={() => setIsOpen(false)} className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-primary hover:bg-secondary transition-colors">Start free trial</a>
+            <a href="/ask" onClick={() => setIsOpen(false)} className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-foreground hover:bg-secondary transition-colors">Dental Q&A</a>
             {menuItems.map((item) => (
               <button
                 key={item.id}
@@ -107,8 +109,8 @@ const MobileMenu = () => {
             <div className="border-t border-border pt-6">
               <ul className="space-y-4">
                 {[
+                  '14-day free trial',
                   'No setup fee',
-                  'Customizations and Integrations Available',
                   'Cancel anytime'
                 ].map((item, i) => (
                   <li key={i} className="flex items-center gap-3 text-[15px] text-foreground/80">
@@ -120,6 +122,7 @@ const MobileMenu = () => {
                 ))}
               </ul>
             </div>
+            <a href="/signup" className="block text-center py-3 rounded-xl bg-primary text-primary-foreground text-sm font-medium">Start 14-day free trial</a>
           </div>
         </DialogContent>
       </Dialog>

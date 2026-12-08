@@ -1,0 +1,400 @@
+import type Stripe from "stripe";
+import { answerFromKnowledge, type Knowledge } from "./answer.js";
+import {
+  customerIdFromCharge,
+  idOf,
+  locationPriceId,
+  portalConfigurationId,
+  randomIntegrationId,
+  stripeClient,
+  syncCustomerAlert,
+  syncSubscription,
+} from "./billing.js";
+import { sendLeadEmail } from "./email.js";
+import { answerEducation } from "./education.js";
+import { fail, type ApiResult, type Env } from "./env.js";
+import { REDACTED_VISITOR_TEXT, redactLeadReason, redactVisitorText } from "./guard.js";
+import { scrapePractice } from "./scrape.js";
+import { requireUser, rpc } from "./supabase.js";
+
+type Headers = Record<string, string | string[] | undefined>;
+
+export type RequestContext = {
+  method?: string;
+  body: Record<string, unknown>;
+  headers: Headers;
+  rawBody?: string | Buffer;
+};
+
+function subscriptionIdFromInvoice(invoice: Stripe.Invoice): string | null {
+  const legacy = invoice as Stripe.Invoice & { subscription?: unknown };
+  const direct = idOf(legacy.subscription);
+  if (direct) return direct;
+  const parent = invoice.parent as { subscription_details?: { subscription?: unknown } } | null;
+  return idOf(parent?.subscription_details?.subscription);
+}
+
+function header(headers: Headers, name: string): string {
+  const value = headers[name] ?? headers[name.toLowerCase()];
+  if (Array.isArray(value)) return value[0] || "";
+  return value || "";
+}
+
+export function requestOrigin(headers: Headers): string {
+  const origin = header(headers, "origin");
+  if (/^https?:\/\/[^/]+$/i.test(origin)) return origin;
+  const proto = header(headers, "x-forwarded-proto") || "http";
+  const host = header(headers, "x-forwarded-host") || header(headers, "host") || "localhost:8080";
+  return `${proto}://${host}`;
+}
+
+function asKnowledge(row: Record<string, unknown>): Knowledge {
+  return {
+    name: String(row.name || ""),
+    phone: String(row.phone || ""),
+    address: String(row.address || ""),
+    hours: String(row.hours || ""),
+    services: Array.isArray(row.services) ? row.services.map(String) : [],
+    insurance: Array.isArray(row.insurance) ? row.insurance.map(String) : [],
+    directions: row.directions ? String(row.directions) : "",
+    bookingNote: row.bookingNote ? String(row.bookingNote) : "",
+    about: row.about ? String(row.about) : "",
+    emergency: row.emergency ? String(row.emergency) : "",
+    qa: Array.isArray(row.qa)
+      ? row.qa
+          .map((item) => {
+            const pair = item as { question?: string; answer?: string };
+            return { question: String(pair.question || ""), answer: String(pair.answer || "") };
+          })
+          .filter((pair) => pair.question && pair.answer)
+      : [],
+  };
+}
+
+async function ownedClinic(env: Env, authorization: string | undefined, clinicId?: string) {
+  const session = await requireUser(env, authorization);
+  if (!session) return { error: fail(401, "Please log in again.") };
+  let query = session.db.from("clinics").select("*").eq("user_id", session.user.id);
+  if (clinicId) query = query.eq("clinic_id", clinicId);
+  const { data, error } = await query.order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (error) return { error: fail(500, "Could not load the practice.") };
+  if (!data) return { error: fail(404, "No practice was found for this account.") };
+  return { session, clinic: data as Record<string, unknown> };
+}
+
+export async function handleCheckout(env: Env, req: RequestContext): Promise<ApiResult> {
+  const clinicId = String(req.body.clinicId || "");
+  const owned = await ownedClinic(env, header(req.headers, "authorization"), clinicId);
+  if ("error" in owned && owned.error) return owned.error;
+  const { session, clinic } = owned as { session: { user: { email?: string } }; clinic: Record<string, unknown> };
+  const status = String(clinic.subscription_status || "");
+  if (status === "trialing" || status === "active") {
+    return { status: 200, body: { alreadyActive: true } };
+  }
+  if (status === "past_due" || status === "unpaid" || status === "paused") {
+    return { status: 200, body: { needsBilling: true } };
+  }
+
+  const stripe = stripeClient(env);
+  const email = session.user.email || String(clinic.email || "");
+  let customerId = clinic.stripe_customer_id ? String(clinic.stripe_customer_id) : "";
+  if (!customerId) {
+    const customer = await stripe.customers.create(
+      {
+        email,
+        name: String(clinic.name || "Dental office"),
+        metadata: { clinic_id: String(clinic.clinic_id) },
+      },
+      { idempotencyKey: `dgtl_customer_${clinic.clinic_id}` },
+    );
+    customerId = customer.id;
+    await rpc(env, "attach_stripe_customer", {
+      p_secret: env.billingSecret,
+      p_clinic_id: clinic.clinic_id,
+      p_user_id: (clinic.user_id as string) || null,
+      p_customer_id: customerId,
+    });
+  }
+
+  const origin = requestOrigin(req.headers);
+  const checkout = await stripe.checkout.sessions.create({
+    mode: "subscription",
+    customer: customerId,
+    client_reference_id: String(clinic.clinic_id),
+    line_items: [{ price: await locationPriceId(stripe), quantity: 1 }],
+    subscription_data: {
+      trial_period_days: 14,
+      description: `${clinic.name} — DGTL location`,
+      metadata: { clinic_id: String(clinic.clinic_id) },
+    },
+    metadata: { clinic_id: String(clinic.clinic_id) },
+    success_url: `${origin}/billing/success?session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${origin}/dashboard?checkout=cancelled`,
+    billing_address_collection: "auto",
+    customer_update: { address: "auto", name: "auto" },
+    allow_promotion_codes: true,
+    payment_method_collection: "always",
+    integration_identifier: randomIntegrationId(),
+  });
+
+  if (!checkout.url) return fail(502, "Stripe did not return a checkout link.");
+  return { status: 200, body: { url: checkout.url } };
+}
+
+export async function handlePortal(env: Env, req: RequestContext): Promise<ApiResult> {
+  const owned = await ownedClinic(env, header(req.headers, "authorization"), String(req.body.clinicId || ""));
+  if ("error" in owned && owned.error) return owned.error;
+  const clinic = (owned as { clinic: Record<string, unknown> }).clinic;
+  if (!clinic.stripe_customer_id) return fail(400, "Start the free trial before managing billing.");
+
+  const stripe = stripeClient(env);
+  const portal = await stripe.billingPortal.sessions.create({
+    customer: String(clinic.stripe_customer_id),
+    configuration: await portalConfigurationId(stripe),
+    return_url: `${requestOrigin(req.headers)}/dashboard`,
+  });
+  return { status: 200, body: { url: portal.url } };
+}
+
+export async function handleConfirm(env: Env, req: RequestContext): Promise<ApiResult> {
+  const owned = await ownedClinic(env, header(req.headers, "authorization"));
+  if ("error" in owned && owned.error) return owned.error;
+  const clinic = (owned as { clinic: Record<string, unknown> }).clinic;
+  const sessionId = String(req.body.sessionId || "");
+  if (!sessionId.startsWith("cs_")) return fail(400, "Missing checkout session.");
+
+  const stripe = stripeClient(env);
+  const checkout = await stripe.checkout.sessions.retrieve(sessionId);
+  const customerId = idOf(checkout.customer);
+  if (!customerId || customerId !== clinic.stripe_customer_id) {
+    return fail(403, "That checkout does not belong to this practice.");
+  }
+  const subscriptionId = idOf(checkout.subscription);
+  if (!subscriptionId) return fail(409, "Stripe has not created the subscription yet. Wait a moment and refresh.");
+  const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+  await syncSubscription(env, subscription, null);
+  return {
+    status: 200,
+    body: { status: subscription.status, trialEndsAt: subscription.trial_end },
+  };
+}
+
+export async function handleWebhook(env: Env, req: RequestContext): Promise<ApiResult> {
+  const stripe = stripeClient(env);
+  const signature = header(req.headers, "stripe-signature");
+  if (!env.stripeWebhookSecret) return fail(500, "STRIPE_WEBHOOK_SECRET is not set");
+  if (!req.rawBody) return fail(400, "Missing webhook body");
+
+  let event: Stripe.Event;
+  try {
+    event = stripe.webhooks.constructEvent(req.rawBody, signature, env.stripeWebhookSecret);
+  } catch {
+    return fail(400, "Invalid Stripe signature");
+  }
+
+  switch (event.type) {
+    case "checkout.session.completed":
+    case "checkout.session.async_payment_succeeded": {
+      const session = event.data.object as Stripe.Checkout.Session;
+      if (session.mode !== "subscription") break;
+      if (session.payment_status === "unpaid") break;
+      const subscriptionId = idOf(session.subscription);
+      if (subscriptionId) await syncSubscription(env, await stripe.subscriptions.retrieve(subscriptionId));
+      break;
+    }
+    case "customer.subscription.created":
+    case "customer.subscription.updated":
+    case "customer.subscription.deleted": {
+      await syncSubscription(env, event.data.object as Stripe.Subscription);
+      break;
+    }
+    case "invoice.paid": {
+      const invoice = event.data.object as Stripe.Invoice;
+      const subscriptionId = subscriptionIdFromInvoice(invoice);
+      if (subscriptionId) await syncSubscription(env, await stripe.subscriptions.retrieve(subscriptionId), "");
+      break;
+    }
+    case "invoice.payment_failed": {
+      const invoice = event.data.object as Stripe.Invoice;
+      const subscriptionId = subscriptionIdFromInvoice(invoice);
+      if (subscriptionId) {
+        await syncSubscription(
+          env,
+          await stripe.subscriptions.retrieve(subscriptionId),
+          "A payment failed. Update the card in billing.",
+        );
+      }
+      break;
+    }
+    case "charge.dispute.created": {
+      const dispute = event.data.object as Stripe.Dispute;
+      const customerId = await customerIdFromCharge(stripe, idOf(dispute.charge));
+      if (customerId) await syncCustomerAlert(env, customerId, "A card dispute was opened. Review it in Stripe.");
+      break;
+    }
+    case "charge.refunded": {
+      const charge = event.data.object as Stripe.Charge;
+      const customerId = idOf(charge.customer);
+      if (customerId) await syncCustomerAlert(env, customerId, "A charge was refunded.");
+      break;
+    }
+    case "radar.early_fraud_warning.created": {
+      const warning = event.data.object as Stripe.Radar.EarlyFraudWarning;
+      const customerId = await customerIdFromCharge(stripe, idOf(warning.charge));
+      if (customerId) await syncCustomerAlert(env, customerId, "Stripe Radar sent an early fraud warning.");
+      break;
+    }
+    default:
+      break;
+  }
+
+  return { status: 200, body: { received: true } };
+}
+
+export async function handleScrape(env: Env, req: RequestContext): Promise<ApiResult> {
+  const session = await requireUser(env, header(req.headers, "authorization"));
+  if (!session) return fail(401, "Please log in again.");
+  const url = String(req.body.url || "");
+  try {
+    const draft = await scrapePractice(url);
+    return { status: 200, body: { draft } };
+  } catch (error) {
+    return fail(400, error instanceof Error ? error.message : "Could not read that website.");
+  }
+}
+
+export async function handleWidgetHeader(env: Env, req: RequestContext): Promise<ApiResult> {
+  const clinicId = String(req.body.clinicId || "").slice(0, 80);
+  if (!clinicId) return fail(400, "Missing clinic.");
+  const data = await rpc(env, "get_widget_header", { p_clinic_id: clinicId });
+  if (!data) return fail(404, "This office's assistant is not active.");
+  return { status: 200, body: { header: data } };
+}
+
+export async function handleWidgetChat(env: Env, req: RequestContext): Promise<ApiResult> {
+  const clinicId = String(req.body.clinicId || "").slice(0, 80);
+  const message = String(req.body.message || "").trim().slice(0, 500);
+  const sessionId = String(req.body.sessionId || "").slice(0, 80);
+  if (!clinicId || !message) return fail(400, "Message and clinic are required.");
+
+  const loaded = await rpc(env, "load_widget_knowledge", {
+    p_secret: env.billingSecret,
+    p_clinic_id: clinicId,
+  });
+  if (!loaded) return fail(404, "This office's assistant is not active.");
+
+  const answer = answerFromKnowledge(asKnowledge(loaded as Record<string, unknown>), message);
+  const stored = answer.redactUser ? redactVisitorText(message) : message;
+  await rpc(env, "record_widget_turn", {
+    p_secret: env.billingSecret,
+    p_clinic_id: clinicId,
+    p_session_id: sessionId,
+    p_message: stored || REDACTED_VISITOR_TEXT,
+    p_response: answer.text.slice(0, 2000),
+  });
+
+  return {
+    status: 200,
+    body: {
+      reply: answer.text,
+      showLead: answer.showLead,
+    },
+  };
+}
+
+const CONTACT = /@|\d{3}[\s.-]?\d{3}[\s.-]?\d{4}|\(\d{3}\)/;
+
+export async function handleWidgetLead(env: Env, req: RequestContext): Promise<ApiResult> {
+  const clinicId = String(req.body.clinicId || "").slice(0, 80);
+  const name = String(req.body.name || "").trim().slice(0, 80);
+  const contact = String(req.body.contact || "").trim().slice(0, 160);
+  const reason = redactLeadReason(String(req.body.reason || ""));
+  const sessionId = String(req.body.sessionId || "").slice(0, 80);
+  if (!clinicId || !name || !contact || !reason) return fail(400, "Name, contact, and a reason are required.");
+  if (!CONTACT.test(contact)) return fail(400, "Enter an email address or phone number.");
+
+  const lead = (await rpc(env, "record_visitor_lead", {
+    p_secret: env.billingSecret,
+    p_clinic_id: clinicId,
+    p_name: name,
+    p_contact: contact,
+    p_reason: reason,
+    p_session_id: sessionId,
+  })) as { id: string; notifyEmail: string; practiceName: string } | null;
+
+  if (!lead?.id) return fail(404, "This office's assistant is not active.");
+
+  const emailed = await deliverLeadEmail(env, lead, { name, contact, reason });
+  return { status: 200, body: { ok: true, email: emailed } };
+}
+
+async function deliverLeadEmail(
+  env: Env,
+  lead: { id: string; notifyEmail: string; practiceName: string },
+  visitor: { name: string; contact: string; reason: string },
+): Promise<string> {
+  if (env.resendApiKey) {
+    const sent = await sendLeadEmail(env, {
+      to: lead.notifyEmail,
+      practiceName: lead.practiceName,
+      visitorName: visitor.name,
+      contact: visitor.contact,
+      reason: visitor.reason,
+    });
+    await rpc(env, "mark_lead_email", {
+      p_secret: env.billingSecret,
+      p_lead_id: lead.id,
+      p_status: sent.ok ? "sent" : "failed",
+      p_error: sent.error || "",
+    });
+    return sent.ok ? "sent" : "failed";
+  }
+
+  try {
+    const response = await fetch(`${env.supabaseUrl}/functions/v1/notify-lead`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: env.supabaseAnonKey,
+        Authorization: `Bearer ${env.supabaseAnonKey}`,
+      },
+      body: JSON.stringify({ leadId: lead.id }),
+    });
+    if (response.ok) return "sent";
+    const detail = await response.text();
+    await rpc(env, "mark_lead_email", {
+      p_secret: env.billingSecret,
+      p_lead_id: lead.id,
+      p_status: "failed",
+      p_error: detail.slice(0, 300) || `notify-lead ${response.status}`,
+    });
+    return "failed";
+  } catch (error) {
+    await rpc(env, "mark_lead_email", {
+      p_secret: env.billingSecret,
+      p_lead_id: lead.id,
+      p_status: "skipped",
+      p_error: error instanceof Error ? error.message : "email not configured",
+    });
+    return "skipped";
+  }
+}
+
+export async function handleAsk(env: Env, req: RequestContext): Promise<ApiResult> {
+  const message = String(req.body.message || "").trim().slice(0, 500);
+  if (!message) return fail(400, "Type a question.");
+  const answer = answerEducation(message);
+  return {
+    status: 200,
+    body: {
+      reply: answer.text,
+      redactUser: answer.redactUser,
+    },
+  };
+}
+
+export const corsHeaders: Record<string, string> = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, content-type, stripe-signature",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
