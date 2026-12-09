@@ -263,6 +263,20 @@ export default function Dashboard() {
     setVersion((value) => value + 1);
   }
 
+  async function saveSuggestion(question: string) {
+    if (!clinic) return;
+    const { error: insertError } = await practiceDb().from("custom_qa_pairs").insert({
+      clinic_id: clinic.clinic_id,
+      question,
+      answer: `Please call us at ${form.phone || "the office"} and we will help with that.`,
+    });
+    if (insertError) setError(insertError.message);
+    else {
+      setNotice("Saved");
+      setVersion((value) => value + 1);
+    }
+  }
+
   async function previewChat() {
     try {
       const result = await api<{ reply: string }>("/api/widget/preview-chat", { message: previewQuestion });
@@ -315,6 +329,7 @@ export default function Dashboard() {
   }
 
   const active = clinic.subscription_status === "trialing" || clinic.subscription_status === "active";
+  const unanswered = [...new Map(messages.filter((message) => /don't have|do not have|not on file/i.test(message.response_content)).map((message) => [message.message_content, message])).values()].slice(0, 8);
   const knowledgeIssues = officeIssues({
     name: form.name,
     phone: form.phone,
@@ -397,6 +412,16 @@ export default function Dashboard() {
         </TabsContent>
 
         <TabsContent value="chats" className="mt-4 space-y-4">
+          <div className="rounded-xl border border-border p-4 space-y-2">
+            <h2 className="text-lg font-medium">Questions the chat couldn't answer</h2>
+            {unanswered.length === 0 && <p className="text-sm text-muted-foreground">None yet.</p>}
+            {unanswered.map((item) => (
+              <div key={item.id} className="flex items-center justify-between gap-3 text-sm">
+                <p>{item.message_content}</p>
+                <Button type="button" variant="outline" onClick={() => saveSuggestion(item.message_content)}>Save a suggested answer</Button>
+              </div>
+            ))}
+          </div>
           {sessions.length === 0 && <p className="text-sm text-muted-foreground">No widget conversations yet.</p>}
           {sessions.map(([id, turns]) => (
             <article key={id} className="rounded-xl border border-border p-4 space-y-2">

@@ -206,6 +206,10 @@ export function answerFromKnowledge(raw: Knowledge, message: string): BotAnswer 
       : reply(missing("whether new patients are being accepted"), true);
   }
 
+  if (/\b(bio|about the dentist|tell me about dr)\b/i.test(text) && profile.providers?.bio) {
+    return reply(`${profile.providers.name || "The dentist"}: ${profile.providers.bio}`);
+  }
+
   if (/\b(who is the dentist|which dentist|doctor|dr\.)\b/i.test(text)) {
     return profile.providers?.name
       ? reply(`The dentist on file is ${profile.providers.name}${profile.providers.credentials ? `, ${profile.providers.credentials}` : ""}.`)

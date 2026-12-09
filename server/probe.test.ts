@@ -51,6 +51,15 @@ const questions = [
   ["What are your hours?", /Mon–Thu: 8 AM–5 PM/],
 ] as const;
 
+test("a named holiday closure is told to the patient", () => {
+  const answer = answerFromKnowledge({
+    ...lakeside,
+    profile: { ...lakeside.profile, holidays: [{ label: "Christmas", start: "2026-12-24", end: "2026-12-26", note: "Closed" }] },
+  }, "Are you open Christmas?");
+  assert.match(answer.text, /Christmas/);
+  assert.match(answer.text, /closed/i);
+});
+
 test("a service marked as referred or not offered is said that way", () => {
   const referred = answerFromKnowledge({
     ...lakeside,
