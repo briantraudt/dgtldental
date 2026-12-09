@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { CountedInput } from "@/components/TextFields";
 import { api } from "@/lib/api";
 
 type Turn = { role: "user" | "assistant"; text: string };
@@ -58,7 +58,9 @@ export default function Ask() {
         ))}
       </div>
       <form onSubmit={onSubmit} className="mt-3 flex gap-2">
-        <Input value={message} onChange={(event) => setMessage(event.target.value)} placeholder="How often should I brush?" maxLength={500} />
+        <div className="min-w-0 flex-1">
+          <CountedInput value={message} onChange={(event) => setMessage(event.target.value)} placeholder="How often should I brush?" maxLength={500} />
+        </div>
         <Button type="submit" disabled={busy}>Ask</Button>
       </form>
       <div className="mt-8 rounded-2xl border border-border p-5">

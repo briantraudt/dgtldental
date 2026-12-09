@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { AutoGrowTextarea, CountedInput } from "@/components/TextFields";
+import { FIELD_LIMITS } from "../../server/field-limits.ts";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { api } from "@/lib/api";
@@ -417,7 +417,7 @@ export default function Dashboard() {
             {unanswered.length === 0 && <p className="text-sm text-muted-foreground">None yet.</p>}
             {unanswered.map((item) => (
               <div key={item.id} className="flex items-center justify-between gap-3 text-sm">
-                <p>{item.message_content}</p>
+                <p className="min-w-0 flex-1 whitespace-pre-wrap break-words">{item.message_content}</p>
                 <Button type="button" variant="outline" onClick={() => saveSuggestion(item.message_content)}>Save a suggested answer</Button>
               </div>
             ))}
@@ -442,24 +442,24 @@ export default function Dashboard() {
             </p>
           )}
           <form id="knowledge-form" onSubmit={(event) => saveKnowledge(event, false)} className="space-y-3">
-            <Field name="name" label="Practice name" required error={issueFor(knowledgeIssues, "name")} value={form.name} onChange={(name) => setForm({ ...form, name })} placeholder="Lakeside Dental" />
-            <Field name="phone" label="Phone" required error={issueFor(knowledgeIssues, "phone")} value={form.phone} onChange={(phone) => setForm({ ...form, phone })} placeholder="(737) 315-3818" />
-            <Field name="address" label="Address" required error={issueFor(knowledgeIssues, "address")} value={form.address} onChange={(address) => setForm({ ...form, address })} placeholder="Street, city, and ZIP" />
-            <Field name="website" label="Website" value={form.website} onChange={(website) => setForm({ ...form, website })} placeholder="https://your-office.com" />
+            <Field name="name" label="Practice name" maxLength={FIELD_LIMITS.name} required error={issueFor(knowledgeIssues, "name")} value={form.name} onChange={(name) => setForm({ ...form, name })} placeholder="Lakeside Dental" />
+            <Field name="phone" label="Phone" maxLength={FIELD_LIMITS.phone} required error={issueFor(knowledgeIssues, "phone")} value={form.phone} onChange={(phone) => setForm({ ...form, phone })} placeholder="(737) 315-3818" />
+            <Field name="address" label="Address" maxLength={FIELD_LIMITS.address} required error={issueFor(knowledgeIssues, "address")} value={form.address} onChange={(address) => setForm({ ...form, address })} placeholder="Street, city, and ZIP" />
+            <Field name="website" label="Website" maxLength={FIELD_LIMITS.website} value={form.website} onChange={(website) => setForm({ ...form, website })} placeholder="https://your-office.com" />
             <HoursGrid week={week} onChange={(nextWeek) => { setWeek(nextWeek); setForm({ ...form, hours: hoursTextFromWeek(nextWeek) }); }} />
             {issueFor(knowledgeIssues, "hours") && <p className="text-sm text-destructive">{issueFor(knowledgeIssues, "hours")}</p>}
-            <Area name="services" label="Services, comma separated" required error={issueFor(knowledgeIssues, "services")} value={form.services} onChange={(services) => setForm({ ...form, services })} placeholder="Cleanings, crowns, implants" />
-            <Area name="insurance" label="Insurance, comma separated" value={form.insurance} onChange={(insurance) => setForm({ ...form, insurance })} placeholder="Delta Dental, Cigna" />
-            <Area name="directions" label="Directions" value={form.directions} onChange={(directions) => setForm({ ...form, directions })} placeholder="How patients find the office" />
-            <Area name="booking" label="How to book or ask for a call" value={form.booking} onChange={(booking) => setForm({ ...form, booking })} placeholder="Call the office to schedule" />
-            <Area name="about" label="About" value={form.about} onChange={(about) => setForm({ ...form, about })} placeholder="A short description of the practice" />
+            <Area name="services" label="Services, comma separated" maxLength={FIELD_LIMITS.services} required error={issueFor(knowledgeIssues, "services")} value={form.services} onChange={(services) => setForm({ ...form, services })} placeholder="Cleanings, crowns, implants" />
+            <Area name="insurance" label="Insurance, comma separated" maxLength={FIELD_LIMITS.insurance} value={form.insurance} onChange={(insurance) => setForm({ ...form, insurance })} placeholder="Delta Dental, Cigna" />
+            <Area name="directions" label="Directions" maxLength={FIELD_LIMITS.directions} value={form.directions} onChange={(directions) => setForm({ ...form, directions })} placeholder="How patients find the office" />
+            <Area name="booking" label="How to book or ask for a call" maxLength={FIELD_LIMITS.booking} value={form.booking} onChange={(booking) => setForm({ ...form, booking })} placeholder="Call the office to schedule" />
+            <Area name="about" label="About" maxLength={FIELD_LIMITS.about} value={form.about} onChange={(about) => setForm({ ...form, about })} placeholder="A short description of the practice" />
             <OfficeSections profile={profile} onChange={setProfile} />
-            <Area name="emergency" label="What to say in an urgent case" value={form.emergency} onChange={(emergency) => setForm({ ...form, emergency })} placeholder="Call 911 for a medical emergency, or call the office" />
+            <Area name="emergency" label="What to say in an urgent case" maxLength={FIELD_LIMITS.emergency} value={form.emergency} onChange={(emergency) => setForm({ ...form, emergency })} placeholder="Call 911 for a medical emergency, or call the office" />
           </form>
           <form onSubmit={addQa} className="mt-8 space-y-3 border-t border-border pt-6">
             <h2 className="text-lg font-medium">Extra answers</h2>
-            <Field name="question" label="Question visitors ask" />
-            <Area name="answer" label="Answer, from your office only" />
+            <Field name="question" label="Question visitors ask" maxLength={FIELD_LIMITS.question} />
+            <Area name="answer" label="Answer, from your office only" maxLength={FIELD_LIMITS.answer} />
             <Button type="submit" variant="outline">Add answer</Button>
           </form>
           <ul className="mt-4 space-y-2">
@@ -485,7 +485,7 @@ export default function Dashboard() {
             {knowledgeIssues.length === 0 ? <p className="text-sm">Required fields are filled.</p> : <p className="text-sm text-destructive">{issueSummary(knowledgeIssues.length)}</p>}
             <p className="text-sm">Consents, a test lead, and seeing the script on your site are still recommended before you rely on the chat.</p>
             <div className="flex gap-2">
-              <Input value={previewQuestion} onChange={(event) => setPreviewQuestion(event.target.value)} placeholder="Are you open Saturday?" />
+              <CountedInput maxLength={FIELD_LIMITS.preview} value={previewQuestion} onChange={(event) => setPreviewQuestion(event.target.value)} placeholder="Are you open Saturday?" />
               <Button type="button" variant="outline" onClick={previewChat}>Preview</Button>
             </div>
             {previewReply && <p className="text-sm">{previewReply}</p>}
@@ -559,6 +559,7 @@ function Field({
   placeholder = "",
   required = false,
   error = "",
+  maxLength,
 }: {
   name: string;
   label: string;
@@ -567,11 +568,12 @@ function Field({
   placeholder?: string;
   required?: boolean;
   error?: string;
+  maxLength: number;
 }) {
   return (
     <div className="space-y-1.5">
       <Label htmlFor={name}>{label}{required && <span className="text-destructive"> *</span>}</Label>
-      <Input id={name} name={name} value={value} onChange={onChange ? (event) => onChange(event.target.value) : undefined} placeholder={placeholder} aria-invalid={Boolean(error)} className={error ? "border-destructive" : ""} />
+      <CountedInput id={name} name={name} maxLength={maxLength} value={value} onChange={onChange ? (event) => onChange(event.target.value) : undefined} placeholder={placeholder} aria-invalid={Boolean(error)} className={error ? "border-destructive" : ""} />
       {error && <p className="text-sm text-destructive">{error}</p>}
     </div>
   );
@@ -585,6 +587,7 @@ function Area({
   placeholder = "",
   required = false,
   error = "",
+  maxLength,
 }: {
   name: string;
   label: string;
@@ -593,11 +596,12 @@ function Area({
   placeholder?: string;
   required?: boolean;
   error?: string;
+  maxLength: number;
 }) {
   return (
     <div className="space-y-1.5">
       <Label htmlFor={name}>{label}{required && <span className="text-destructive"> *</span>}</Label>
-      <Textarea id={name} name={name} value={value} onChange={onChange ? (event) => onChange(event.target.value) : undefined} placeholder={placeholder} aria-invalid={Boolean(error)} className={error ? "border-destructive" : ""} />
+      <AutoGrowTextarea id={name} name={name} maxLength={maxLength} value={value} onChange={onChange ? (event) => onChange(event.target.value) : undefined} placeholder={placeholder} aria-invalid={Boolean(error)} className={error ? "border-destructive" : ""} />
       {error && <p className="text-sm text-destructive">{error}</p>}
     </div>
   );

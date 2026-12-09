@@ -9,6 +9,8 @@ import {
 } from '@/components/ui/dialog';
 import toothIcon from '@/assets/tooth-icon.png';
 import { AccountLinks } from '@/components/AccountLinks';
+import { AutoGrowTextarea } from '@/components/TextFields';
+import { FIELD_LIMITS } from '../../../server/field-limits.ts';
 
 type ModalType = 'about' | 'pricing' | 'contact' | 'success' | null;
 
@@ -148,19 +150,20 @@ const DesktopNav = () => {
                 type="email"
                 placeholder="Your email"
                 value={contactEmail}
+                maxLength={FIELD_LIMITS.email}
                 onChange={(e) => setContactEmail(e.target.value)}
                 required
                 className="w-full px-4 py-3 bg-background border border-border rounded-xl text-[15px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/10 transition-all"
               />
             </div>
             <div>
-              <textarea
+              <AutoGrowTextarea
                 placeholder="Your question..."
                 value={contactQuestion}
+                maxLength={FIELD_LIMITS.message}
                 onChange={(e) => setContactQuestion(e.target.value)}
                 required
-                rows={4}
-                className="w-full px-4 py-3 bg-background border border-border rounded-xl text-[15px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/10 transition-all resize-none"
+                className="rounded-xl border-border bg-background px-4 py-3 text-[15px] placeholder:text-muted-foreground focus-visible:border-primary/50 focus-visible:ring-primary/10"
               />
             </div>
             <button

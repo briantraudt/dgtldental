@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { CountedInput } from "@/components/TextFields";
+import { FIELD_LIMITS } from "../../server/field-limits.ts";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { pathAfterLogin } from "@/lib/account";
@@ -51,7 +52,7 @@ export default function ResetPassword() {
         <form onSubmit={onSubmit} className="mt-8 space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="new-password">New password</Label>
-            <Input id="new-password" type="password" required minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} />
+            <CountedInput id="new-password" type="password" required minLength={8} maxLength={FIELD_LIMITS.password} value={password} onChange={(event) => setPassword(event.target.value)} />
           </div>
           {error && <p className="text-sm text-destructive">{error}</p>}
           <Button type="submit" className="w-full" disabled={busy}>{busy ? "Saving…" : "Save password"}</Button>

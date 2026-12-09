@@ -4,6 +4,8 @@ import net from "node:net";
 import { contactPageUrl, findPostalAddress, hasZip } from "./practice-address.js";
 import { combineHours, hoursFromSchemaNode } from "./practice-hours.js";
 import { choosePracticeName } from "./practice-name.js";
+import { FIELD_LIMITS } from "./field-limits.js";
+import { locationDirections } from "./practice-directions.js";
 
 export type PracticeDraft = {
   name: string;
@@ -149,7 +151,7 @@ export function extractPractice(html: string, pageUrl: string): PracticeDraft {
   draft.bookingUrl = links.bookingUrl;
   draft.services = findServices(text);
   draft.insurance = findInsurance(text);
-  draft.directions = findSnippet(text, /\b(directions|parking|located|suite|floor)\b/i);
+  draft.directions = locationDirections(text);
   draft.bookingNote = findSnippet(text, /\b(new patients?|appointments?|book online|request an appointment|call to schedule)\b/i);
   draft.about = findAbout(text);
 
@@ -553,13 +555,13 @@ function findAbout(text: string): string {
 function trimDraft(draft: PracticeDraft): PracticeDraft {
   return {
     ...draft,
-    name: draft.name.slice(0, 120),
-    phone: draft.phone.slice(0, 40),
-    address: draft.address.slice(0, 200),
-    hours: draft.hours.slice(0, 500),
-    directions: draft.directions.slice(0, 280),
-    bookingNote: draft.bookingNote.slice(0, 280),
-    about: draft.about.slice(0, 320),
+    name: draft.name.slice(0, FIELD_LIMITS.name),
+    phone: draft.phone.slice(0, FIELD_LIMITS.phone),
+    address: draft.address.slice(0, FIELD_LIMITS.address),
+    hours: draft.hours.slice(0, FIELD_LIMITS.hours),
+    directions: locationDirections(draft.directions),
+    bookingNote: draft.bookingNote.slice(0, FIELD_LIMITS.booking),
+    about: draft.about.slice(0, FIELD_LIMITS.about),
   };
 }
 
