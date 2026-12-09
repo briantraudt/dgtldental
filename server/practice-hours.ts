@@ -167,6 +167,80 @@ function formatClock(value: { hour: number; minute: number }): string {
   return `${hour}:${String(value.minute).padStart(2, "0")} ${suffix}`;
 }
 
+export type HourStatus = "open" | "closed" | "appointment" | "unset";
+export type HourDay = {
+  day: "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+  status: HourStatus;
+  open: string;
+  close: string;
+};
+
+const DAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+
+export function emptyWeek(): HourDay[] {
+  return DAY_KEYS.map((day) => ({ day, status: "unset", open: "08:00", close: "17:00" }));
+}
+
+export function weekFromHoursText(text: string): HourDay[] {
+  const parsed = parseSchedule(text);
+  return DAY_KEYS.map((day, index) => {
+    const value = parsed.get(index);
+    if (!value) return { day, status: "unset" as const, open: "08:00", close: "17:00" };
+    if (value === "Closed") return { day, status: "closed" as const, open: "08:00", close: "17:00" };
+    if (value === "By appointment") return { day, status: "appointment" as const, open: "08:00", close: "17:00" };
+    const times = value.match(/(\d{1,2})(?::(\d{2}))?\s*(AM|PM)\s*[–-]\s*(\d{1,2})(?::(\d{2}))?\s*(AM|PM)/i);
+    if (!times) return { day, status: "unset" as const, open: "08:00", close: "17:00" };
+    return {
+      day,
+      status: "open" as const,
+      open: to24(Number(times[1]), times[2] ? Number(times[2]) : 0, times[3]),
+      close: to24(Number(times[4]), times[5] ? Number(times[5]) : 0, times[6]),
+    };
+  });
+}
+
+export function hoursTextFromWeek(week: HourDay[]): string {
+  const days = new Map<number, string>();
+  week.forEach((row, index) => {
+    if (row.status === "closed") days.set(index, "Closed");
+    else if (row.status === "appointment") days.set(index, "By appointment");
+    else if (row.status === "open") {
+      const start = from24(row.open);
+      const end = from24(row.close);
+      if (start && end) days.set(index, `${formatClock(start)}–${formatClock(end)}`);
+    }
+  });
+  return formatSchedule(days);
+}
+
+export function dayStatusLabel(week: HourDay[], dayIndex: number): string {
+  const row = week[dayIndex];
+  if (!row || row.status === "unset") return "";
+  if (row.status === "closed") return "Closed";
+  if (row.status === "appointment") return "By appointment";
+  const start = from24(row.open);
+  const end = from24(row.close);
+  if (!start || !end) return "";
+  return `${formatClock(start)}–${formatClock(end)}`;
+}
+
+function to24(hour: number, minute: number, meridiem: string): string {
+  let next = hour;
+  const marker = meridiem.toUpperCase();
+  if (marker === "PM" && next < 12) next += 12;
+  if (marker === "AM" && next === 12) next = 0;
+  return `${String(next).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+}
+
+function from24(value: string): { hour: number; minute: number } | null {
+  const match = value.match(/^(\d{2}):(\d{2})$/);
+  if (!match) return null;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour > 23 || minute > 59) return null;
+  return { hour, minute };
+}
+
 function formatSchedule(days: Map<number, string>): string {
   const lines: string[] = [];
   let day = 0;

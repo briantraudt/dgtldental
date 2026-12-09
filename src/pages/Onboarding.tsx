@@ -7,7 +7,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { api } from "@/lib/api";
+import { HoursGrid } from "@/components/HoursGrid";
 import { issueFor, issueSummary, officeIssues } from "@/lib/office-fields";
+import { hoursTextFromWeek, weekFromHoursText, type HourDay } from "../../server/practice-hours.ts";
 import { practiceDb } from "@/lib/practice-db";
 
 type Draft = {
@@ -52,6 +54,8 @@ export default function Onboarding() {
   const [busy, setBusy] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [found, setFound] = useState<Record<string, boolean>>({});
+  const [week, setWeek] = useState<HourDay[]>(() => weekFromHoursText(""));
+  const [step, setStep] = useState(0);
   const draftRef = useRef(draft);
   const urlRef = useRef(url);
   const dirtyRef = useRef(dirty);
@@ -144,6 +148,7 @@ export default function Onboarding() {
         bookingNote: shown(clinic.booking_note),
         about: shown(clinic.about),
       });
+      setWeek(weekFromHoursText(shown(clinic.office_hours)));
       setHydrated(true);
     });
   }, [navigate]);
@@ -206,12 +211,20 @@ export default function Onboarding() {
     setError("");
     try {
       const result = await api<{ draft: Draft }>("/api/onboarding/scrape", { url });
+      const keep = (current: string, incoming: string) => (current.trim() ? current : incoming);
       const next: Draft = {
         ...draft,
-        ...result.draft,
-        name: result.draft.name || draft.name,
-        phone: result.draft.phone || draft.phone,
+        name: keep(draft.name, result.draft.name),
+        phone: keep(draft.phone, result.draft.phone),
+        address: keep(draft.address, result.draft.address),
+        hours: keep(draft.hours, result.draft.hours),
+        services: draft.services.length ? draft.services : result.draft.services,
+        insurance: draft.insurance.length ? draft.insurance : result.draft.insurance,
+        directions: keep(draft.directions, result.draft.directions),
+        bookingNote: keep(draft.bookingNote, result.draft.bookingNote),
+        about: keep(draft.about, result.draft.about),
       };
+      if (!draft.hours.trim()) setWeek(weekFromHoursText(next.hours));
       setDraft(next);
       const failure = await persist(next, url, false);
       setFound({
@@ -287,7 +300,14 @@ export default function Onboarding() {
           Checkout isn't finished yet, so the chat widget stays off. <Link to="/dashboard" className="text-primary">Return to the dashboard</Link> to start the trial.
         </p>
       )}
-      <form onSubmit={scrape} className="mt-6 flex gap-2">
+      <div className="mt-6 flex gap-4 text-sm">
+        {["Website", "Office", "Hours"].map((label, index) => (
+          <button key={label} type="button" onClick={() => setStep(index)} className={step === index ? "font-medium text-foreground" : "text-muted-foreground"}>
+            {index + 1}. {label}
+          </button>
+        ))}
+      </div>
+      <form onSubmit={scrape} className={`mt-6 flex gap-2 ${step === 0 ? "" : "hidden"}`}>
         <Input
           type="url"
           required
@@ -311,15 +331,21 @@ export default function Onboarding() {
       )}
       {error && <p className="mt-3 text-sm text-destructive" role="alert">{error}</p>}
       <form id="office-form" onSubmit={save} className="mt-8 space-y-4">
+        <div className={step === 1 ? "space-y-4" : "hidden"}>
         <Text label="Practice name" required error={issueFor(issues, "name")} hint={found.name} value={draft.name} placeholder="Lakeside Dental" onChange={(name) => changeDraft({ ...draft, name })} />
         <Text label="Phone" required error={issueFor(issues, "phone")} hint={found.phone} value={draft.phone} placeholder="(737) 315-3818" onChange={(phone) => changeDraft({ ...draft, phone })} />
         <Text label="Address" required error={issueFor(issues, "address")} hint={found.address} value={draft.address} placeholder="Street, city, and ZIP" onChange={(address) => changeDraft({ ...draft, address })} />
-        <Area label="Hours" required error={issueFor(issues, "hours")} hint={found.hours} value={draft.hours} placeholder="Mon–Thu: 8 AM–5 PM" onChange={(hours) => changeDraft({ ...draft, hours })} />
         <Area label="Services, separated by commas" required error={issueFor(issues, "services")} hint={found.services} value={draft.services.join(", ")} placeholder="Cleanings, crowns, implants" onChange={(value) => changeDraft({ ...draft, services: splitList(value) })} />
         <Area label="Insurance accepted, separated by commas" value={draft.insurance.join(", ")} placeholder="Delta Dental, Cigna" onChange={(value) => changeDraft({ ...draft, insurance: splitList(value) })} />
         <Area label="Directions" value={draft.directions} placeholder="How patients find the office" onChange={(directions) => changeDraft({ ...draft, directions })} />
         <Area label="How patients should book" value={draft.bookingNote} placeholder="Call the office to schedule" onChange={(bookingNote) => changeDraft({ ...draft, bookingNote })} />
         <Area label="Short about text" value={draft.about} placeholder="A short description of the practice" onChange={(about) => changeDraft({ ...draft, about })} />
+        </div>
+        <div className={step === 2 ? "" : "hidden"}>
+          <HoursGrid week={week} onChange={(nextWeek) => { setWeek(nextWeek); changeDraft({ ...draft, hours: hoursTextFromWeek(nextWeek) }); }} />
+          {issueFor(issues, "hours") && <p className="text-sm text-destructive">{issueFor(issues, "hours")}</p>}
+          {!issueFor(issues, "hours") && found.hours && <p className="text-xs text-muted-foreground">Found on your site — please check</p>}
+        </div>
       </form>
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur">
         <div className="max-w-xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
