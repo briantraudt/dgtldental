@@ -63,6 +63,28 @@ test("does not invent booking and offers a call back", () => {
   assert.equal(booking.showLead, true);
 });
 
+test("does not read setup placeholders to a patient", () => {
+  const pending = {
+    name: "Brian's Dental",
+    phone: "(512) 555-0100",
+    address: "Pending — add your address during setup",
+    hours: "Pending — add your hours during setup",
+    services: [],
+    insurance: [],
+    directions: "Pending — add your directions during setup",
+    bookingNote: "Pending — add how patients should book",
+  };
+  for (const question of ["What are your hours?", "Where are you located?", "Can I book an appointment?"]) {
+    const answer = answerFromKnowledge(pending, question);
+    assert.doesNotMatch(answer.text, /pending/i);
+    assert.match(answer.text, /\(512\) 555-0100|call you back/i);
+  }
+  const noPhone = answerFromKnowledge({ ...pending, phone: "Pending — add your phone during setup" }, "What are your hours?");
+  assert.doesNotMatch(noPhone.text, /pending/i);
+  assert.match(noPhone.text, /call you back/i);
+  assert.equal(noPhone.showLead, true);
+});
+
 test("uses a custom answer only when the question matches", () => {
   const parking = answerFromKnowledge(office, "Do you have parking?");
   assert.match(parking.text, /free parking is behind the building/);
