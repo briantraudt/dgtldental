@@ -1,5 +1,5 @@
 import { readEnv } from "./env.js";
-import { corsHeaders, handleAsk, handleCheckout, handleConfirm, handlePortal, handleScrape, handleWebhook, handleWidgetChat, handleWidgetHeader, handleWidgetLead, type RequestContext } from "./handlers.js";
+import { corsHeaders, handleAsk, handleCheckout, handleConfirm, handleInstallCheck, handlePortal, handlePreviewChat, handleScrape, handleSetupReminder, handleWebhook, handleWidgetChat, handleWidgetHeader, handleWidgetLead, type RequestContext } from "./handlers.js";
 
 type NodeRequest = {
   method?: string;
@@ -92,5 +92,8 @@ export const routes = {
   "/api/widget/header": jsonRoute(handleWidgetHeader),
   "/api/widget/chat": jsonRoute(handleWidgetChat),
   "/api/widget/lead": jsonRoute(handleWidgetLead),
+  "/api/widget/preview-chat": jsonRoute(handlePreviewChat),
+  "/api/widget/install-check": jsonRoute(handleInstallCheck),
+  "/api/setup-reminder": jsonRoute(handleSetupReminder),
   "/api/ask": jsonRoute(handleAsk),
 };
