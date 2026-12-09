@@ -51,6 +51,19 @@ const questions = [
   ["What are your hours?", /Mon–Thu: 8 AM–5 PM/],
 ] as const;
 
+test("a service marked as referred or not offered is said that way", () => {
+  const referred = answerFromKnowledge({
+    ...lakeside,
+    profile: { ...lakeside.profile, serviceChoices: { implant: "referred", whitening: "no" } },
+  }, "Do you do implants?");
+  assert.match(referred.text, /refers Implants/i);
+  const no = answerFromKnowledge({
+    ...lakeside,
+    profile: { ...lakeside.profile, serviceChoices: { whitening: "no" } },
+  }, "Do you do teeth whitening?");
+  assert.match(no.text, /does not offer Teeth whitening/i);
+});
+
 test("twenty-two common patient questions stay on the right topic", () => {
   let passed = 0;
   for (const [question, pattern] of questions) {
