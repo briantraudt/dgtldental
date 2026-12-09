@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { answerFromKnowledge } from "./answer.js";
 import { answerEducation } from "./education.js";
-import { redactLeadReason, redactVisitorText } from "./guard.js";
+import { redactLeadReason, redactVisitorText, stripIdentifiers } from "./guard.js";
 import { extractPractice, scrapePractice, validatePublicHttpUrl } from "./scrape.js";
 import { readFileSync } from "node:fs";
 
@@ -88,6 +88,15 @@ test("does not read setup placeholders to a patient", () => {
 test("uses a custom answer only when the question matches", () => {
   const parking = answerFromKnowledge(office, "Do you have parking?");
   assert.match(parking.text, /free parking is behind the building/);
+});
+
+test("chat transcripts drop names, birth dates, and id numbers", () => {
+  const stored = redactVisitorText("My name is Brian Traudt, born 04/12/1980, member 123456789, ssn 111-22-3333.");
+  assert.match(stored, /\[name removed\]/);
+  assert.match(stored, /\[date removed\]/);
+  assert.match(stored, /\[number removed\]/);
+  assert.match(stored, /\[id removed\]/);
+  assert.equal(stripIdentifiers("Call the office"), "Call the office");
 });
 
 test("public education stays general and refuses treatment advice", () => {

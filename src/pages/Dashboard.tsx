@@ -29,6 +29,7 @@ type Clinic = {
   trial_ends_at: string | null;
   billing_alert: string | null;
   onboarding_complete: boolean;
+  setup?: { live?: boolean; grandfathered?: boolean } | null;
   stripe_customer_id: string | null;
 };
 
@@ -198,15 +199,26 @@ export default function Dashboard() {
       website_url: clean(form.website),
       updated_at: new Date().toISOString(),
     };
-    if (live) update.onboarding_complete = true;
-    else if (issues.length > 0) update.onboarding_complete = false;
+    if (!live && issues.length > 0) update.onboarding_complete = false;
     const { error: updateError } = await practiceDb().from("clinics").update(update).eq("clinic_id", clinic.clinic_id);
-    setBusy(false);
-    if (updateError) setError(updateError.message);
-    else {
-      setNotice("Saved");
-      setVersion((value) => value + 1);
+    if (updateError) {
+      setBusy(false);
+      setError(updateError.message);
+      return;
     }
+    if (live) {
+      const { error: liveError } = await (supabase as unknown as {
+        rpc: (fn: string, args: { p_clinic_id: string }) => Promise<{ error: { message: string } | null }>;
+      }).rpc("set_practice_live", { p_clinic_id: clinic.clinic_id });
+      if (liveError) {
+        setBusy(false);
+        setError(liveError.message || "Could not turn the chat on.");
+        return;
+      }
+    }
+    setBusy(false);
+    setNotice(live ? "Saved. Your chat can go live." : "Saved");
+    setVersion((value) => value + 1);
   }
 
   async function addQa(event: React.FormEvent<HTMLFormElement>) {
@@ -261,6 +273,16 @@ export default function Dashboard() {
       {tab !== "knowledge" && error && <p className="mt-4 text-sm text-destructive">{error}</p>}
       {tab !== "knowledge" && notice && <p className="mt-4 text-sm text-primary">{notice}</p>}
       {clinic.billing_alert && <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm">{clinic.billing_alert}</p>}
+      {clinic.setup?.grandfathered && knowledgeIssues.length > 0 && (
+        <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          Your chat is still on from before this update. Finish {knowledgeIssues.length} required {knowledgeIssues.length === 1 ? "item" : "items"} ({knowledgeIssues.map((issue) => issue.field).join(", ")}) so it answers from a complete office profile. Nothing already saved was removed.
+        </p>
+      )}
+      {clinic.setup && clinic.setup.live !== true && (
+        <p className="mt-4 rounded-xl border border-border bg-secondary px-4 py-3 text-sm">
+          Your chat stays off until the required fields are filled and you choose Save and go live.
+        </p>
+      )}
       {!clinic.onboarding_complete && (
         <p className="mt-4 text-sm">Your knowledge base is still a placeholder. <Link className="text-primary" to="/onboarding">Finish setup</Link>.</p>
       )}

@@ -26,7 +26,16 @@ export function isAdviceRequest(text: string): boolean {
 }
 
 export function redactVisitorText(text: string): string {
-  return sharesHealthDetails(text) ? REDACTED_VISITOR_TEXT : text.slice(0, 500);
+  if (sharesHealthDetails(text)) return REDACTED_VISITOR_TEXT;
+  return stripIdentifiers(text).slice(0, 500);
+}
+
+export function stripIdentifiers(text: string): string {
+  return text
+    .replace(/\b\d{3}-\d{2}-\d{4}\b/g, "[id removed]")
+    .replace(/\b(?:\d{1,2}[/-]){2}\d{2,4}\b/g, "[date removed]")
+    .replace(/\b(?:my name is|i am|i'm)\s+[A-Za-z]+(?:\s+[A-Za-z]+){0,2}\b/gi, "[name removed]")
+    .replace(/\b\d{6,}\b/g, "[number removed]");
 }
 
 export function redactLeadReason(text: string): string {
