@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import toothIcon from '@/assets/tooth-icon.png';
+import { AccountLinks } from '@/components/AccountLinks';
 
 type ModalType = 'about' | 'pricing' | 'contact' | 'success' | null;
 
@@ -29,7 +30,7 @@ const DesktopNav = () => {
     <>
       <nav className="flex items-center gap-6">
         <a href="/ask" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Dental Q&A</a>
-        <a href="/signup" className="text-sm font-medium text-primary hover:text-primary/80 transition-colors">Start free trial</a>
+        <AccountLinks />
         {menuItems.map((item) => (
           <button
             key={item.id}

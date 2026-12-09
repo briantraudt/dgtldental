@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 
 import { supabase } from '@/integrations/supabase/client';
+import { practiceDb } from '@/lib/practice-db';
 import { toast } from 'sonner';
 import { trackEvent } from '@/lib/tracking';
 import { playMessageFeedback, triggerHaptic } from './chat/audioFeedback';
@@ -106,7 +107,9 @@ const GuidedChat = () => {
   const [demoCompleted, setDemoCompleted] = useState(false);
   const [returningDemoCompleted, setReturningDemoCompleted] = useState(false);
   const [declinedDemoCompleted, setDeclinedDemoCompleted] = useState(false);
-  const [showHeader, setShowHeader] = useState(isReturningVisitor || hasSubmittedContact);
+  const [showHeader, setShowHeader] = useState(true);
+  const [authReady, setAuthReady] = useState(false);
+  const [ownerHome, setOwnerHome] = useState<{ complete: boolean; name: string } | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const hasInitialized = useRef(false);
   const processedStates = useRef<Set<ConversationState>>(new Set());
@@ -158,8 +161,36 @@ const GuidedChat = () => {
     setMessages(prev => [...prev, { id, type: 'user', content }]);
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    supabase.auth.getSession().then(async ({ data }) => {
+      const userId = data.session?.user.id;
+      if (!userId) {
+        if (!cancelled) setAuthReady(true);
+        return;
+      }
+      const { data: clinic } = await practiceDb()
+        .from("clinics")
+        .select("name, onboarding_complete")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      const row = clinic as { name?: string; onboarding_complete?: boolean } | null;
+      if (!cancelled && row) {
+        setOwnerHome({ complete: Boolean(row.onboarding_complete), name: row.name || "" });
+        setShowHeader(true);
+      }
+      if (!cancelled) setAuthReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // State machine progression
   useEffect(() => {
+    if (!authReady || ownerHome) return;
     if (hasInitialized.current && state === 'initial') return;
     if (hasInitialized.current && state === 'returning_visitor_demo') return;
     if (hasInitialized.current && state === 'returning_submitted_visitor') return;
@@ -629,7 +660,7 @@ Have a great day! 😊`}
     };
 
     progressConversation();
-  }, [state, addMessage]);
+  }, [state, addMessage, authReady, ownerHome]);
 
   // Handlers
   const handleDentalYes = () => {
@@ -1220,6 +1251,22 @@ Have a great day! 😊`}
         }}
       >
         <div className="max-w-[600px] mx-auto w-full my-auto">
+          {ownerHome ? (
+            <div className="text-center space-y-4 py-10">
+              <h1 className="text-3xl font-light tracking-tight">Welcome back</h1>
+              <p className="text-muted-foreground leading-relaxed">
+                {ownerHome.complete
+                  ? `${ownerHome.name || "Your office"} is set up.`
+                  : `${ownerHome.name || "Your office"} still needs a few details before the chat can go on your site.`}
+              </p>
+              <a
+                href={ownerHome.complete ? "/dashboard" : "/onboarding"}
+                className="inline-flex rounded-xl bg-primary px-4 py-3 text-sm text-primary-foreground"
+              >
+                {ownerHome.complete ? "Go to your dashboard" : "Finish setting up your office"}
+              </a>
+            </div>
+          ) : (
           <div className="space-y-5">
             {messages.map(renderMessage)}
             
@@ -1230,6 +1277,7 @@ Have a great day! 😊`}
               {renderInteraction()}
             </div>
           </div>
+          )}
           
           {/* Scroll anchor with generous padding for mobile */}
           <div ref={messagesEndRef} className="h-40 md:h-24" />

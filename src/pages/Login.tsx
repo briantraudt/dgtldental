@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
+import { passwordResetRedirect, pathAfterLogin } from "@/lib/account";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -12,6 +13,7 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -23,7 +25,25 @@ export default function Login() {
       setBusy(false);
       return;
     }
-    navigate("/dashboard");
+    navigate(await pathAfterLogin());
+  }
+
+  async function sendReset() {
+    if (!email.trim()) {
+      setError("Enter your email first, then choose Forgot password.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: passwordResetRedirect(),
+    });
+    setBusy(false);
+    if (resetError) {
+      setError(resetError.message);
+      return;
+    }
+    setResetSent(true);
   }
 
   return (
@@ -39,7 +59,11 @@ export default function Login() {
           <Input id="password" type="password" required value={password} onChange={(event) => setPassword(event.target.value)} />
         </div>
         {error && <p className="text-sm text-destructive">{error}</p>}
+        {resetSent && <p className="text-sm text-primary">Check your email for a link to set a new password.</p>}
         <Button type="submit" className="w-full" disabled={busy}>{busy ? "Logging in…" : "Log in"}</Button>
+        <button type="button" onClick={sendReset} className="text-sm text-primary hover:text-primary/80" disabled={busy}>
+          Forgot password?
+        </button>
       </form>
       <p className="mt-4 text-sm text-muted-foreground">
         New office? <Link to="/signup" className="text-primary">Start a free trial</Link>

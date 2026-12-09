@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import toothIcon from '@/assets/tooth-icon.png';
+import { AccountLinks } from '@/components/AccountLinks';
 
 type ModalType = 'about' | 'pricing' | 'contact' | 'success' | null;
 
@@ -54,7 +55,7 @@ const MobileMenu = () => {
             </SheetTitle>
           </SheetHeader>
           <nav className="space-y-1">
-            <a href="/signup" onClick={() => setIsOpen(false)} className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-primary hover:bg-secondary transition-colors">Start free trial</a>
+            <AccountLinks layout="stack" onNavigate={() => setIsOpen(false)} />
             <a href="/ask" onClick={() => setIsOpen(false)} className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-foreground hover:bg-secondary transition-colors">Dental Q&A</a>
             {menuItems.map((item) => (
               <button

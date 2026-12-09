@@ -161,7 +161,7 @@ export default function Dashboard() {
     setBusy(false);
     if (updateError) setError(updateError.message);
     else {
-      setNotice("Knowledge base saved.");
+      setNotice("Saved");
       setVersion((value) => value + 1);
     }
   }
@@ -260,7 +260,11 @@ export default function Dashboard() {
         </TabsContent>
 
         <TabsContent value="knowledge" className="mt-4">
-          <form onSubmit={saveKnowledge} className="space-y-3">
+          <div className="sticky top-0 z-10 -mx-1 mb-3 flex items-center justify-between gap-3 border-b border-border bg-background/95 px-1 py-3 backdrop-blur">
+            <p className={`text-sm ${error ? "text-destructive" : "text-muted-foreground"}`} role="status">{error || notice || "Edit any field, then save."}</p>
+            <Button type="submit" form="knowledge-form" disabled={busy}>{busy ? "Saving…" : "Save"}</Button>
+          </div>
+          <form id="knowledge-form" onSubmit={saveKnowledge} className="space-y-3 pb-8">
             <Field name="name" label="Practice name" defaultValue={clinic.name} />
             <Field name="phone" label="Phone" defaultValue={clinic.phone} />
             <Field name="address" label="Address" defaultValue={clinic.address} />
