@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { api } from "@/lib/api";
+import { issueFor, issueSummary, officeIssues } from "@/lib/office-fields";
 import { practiceDb } from "@/lib/practice-db";
 
 type Draft = {
@@ -50,6 +51,7 @@ export default function Onboarding() {
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const [found, setFound] = useState<Record<string, boolean>>({});
   const draftRef = useRef(draft);
   const urlRef = useRef(url);
   const dirtyRef = useRef(dirty);
@@ -60,26 +62,29 @@ export default function Onboarding() {
   dirtyRef.current = dirty;
   clinicRef.current = clinicId;
 
-  function persist(next: Draft, website: string): Promise<string | null> {
+  function persist(next: Draft, website: string, live: boolean): Promise<string | null> {
     const job = saveQueue.current.then(async () => {
       const id = clinicRef.current;
       if (!id) return "Still loading your office.";
+      const issues = officeIssues(next);
+      const update: Record<string, unknown> = {
+        name: next.name,
+        phone: next.phone,
+        address: next.address,
+        office_hours: next.hours,
+        services_offered: next.services,
+        insurance_accepted: next.insurance,
+        directions: next.directions,
+        booking_note: next.bookingNote,
+        about: next.about,
+        website_url: website,
+        updated_at: new Date().toISOString(),
+      };
+      if (live) update.onboarding_complete = true;
+      else if (issues.length > 0) update.onboarding_complete = false;
       const { error: updateError } = await practiceDb()
         .from("clinics")
-        .update({
-          name: next.name,
-          phone: next.phone,
-          address: next.address,
-          office_hours: next.hours,
-          services_offered: next.services,
-          insurance_accepted: next.insurance,
-          directions: next.directions,
-          booking_note: next.bookingNote,
-          about: next.about,
-          website_url: website,
-          onboarding_complete: true,
-          updated_at: new Date().toISOString(),
-        })
+        .update(update)
         .eq("clinic_id", id);
       if (updateError) return updateError.message || "Could not save. Try again.";
       return null;
@@ -140,7 +145,7 @@ export default function Onboarding() {
   useEffect(() => {
     if (!hydrated || !dirty || !clinicId) return;
     const timer = window.setTimeout(async () => {
-      const failure = await persist(draftRef.current, urlRef.current);
+      const failure = await persist(draftRef.current, urlRef.current, false);
       if (failure) {
         setError(failure);
         setSaved(false);
@@ -168,7 +173,7 @@ export default function Onboarding() {
       event.preventDefault();
       event.stopPropagation();
       void (async () => {
-        const failure = await persist(draftRef.current, urlRef.current);
+        const failure = await persist(draftRef.current, urlRef.current, false);
         if (failure && !window.confirm("These details could not be saved. Leave anyway?")) return;
         dirtyRef.current = false;
         window.removeEventListener("beforeunload", onBeforeUnload);
@@ -202,7 +207,14 @@ export default function Onboarding() {
         phone: result.draft.phone || draft.phone,
       };
       setDraft(next);
-      const failure = await persist(next, url);
+      const failure = await persist(next, url, false);
+      setFound({
+        name: Boolean(next.name.trim()),
+        phone: Boolean(next.phone.trim()),
+        address: Boolean(next.address.trim()),
+        hours: Boolean(next.hours.trim()),
+        services: next.services.length > 0,
+      });
       if (failure) {
         setDirty(true);
         setSaved(false);
@@ -222,7 +234,12 @@ export default function Onboarding() {
     event.preventDefault();
     setBusy(true);
     setError("");
-    const failure = await persist(draft, url);
+    if (officeIssues(draft).length > 0) {
+      setBusy(false);
+      setError(issueSummary(officeIssues(draft).length));
+      return;
+    }
+    const failure = await persist(draft, url, true);
     setBusy(false);
     if (failure) {
       setSaved(false);
@@ -236,6 +253,22 @@ export default function Onboarding() {
   }
 
   const active = status === "trialing" || status === "active";
+  const issues = officeIssues(draft);
+
+  async function saveDraft() {
+    setBusy(true);
+    setError("");
+    const failure = await persist(draft, url, false);
+    setBusy(false);
+    if (failure) {
+      setSaved(false);
+      setDirty(true);
+      setError(failure);
+      return;
+    }
+    setSaved(true);
+    setDirty(false);
+  }
 
   return (
     <AppShell reserveBottom>
@@ -265,13 +298,18 @@ export default function Onboarding() {
       <p className="mt-2 text-xs text-muted-foreground">
         No website yet? Try the sample office: <a className="text-primary" href="/sample-practice.html" target="_blank" rel="noreferrer">{window.location.origin}/sample-practice.html</a>
       </p>
+      {issues.length > 0 && (
+        <p className="mt-4 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert">
+          {issueSummary(issues.length)}
+        </p>
+      )}
       {error && <p className="mt-3 text-sm text-destructive" role="alert">{error}</p>}
       <form id="office-form" onSubmit={save} className="mt-8 space-y-4">
-        <Text label="Practice name" value={draft.name} placeholder="Lakeside Dental" onChange={(name) => changeDraft({ ...draft, name })} />
-        <Text label="Phone" value={draft.phone} placeholder="(737) 315-3818" onChange={(phone) => changeDraft({ ...draft, phone })} />
-        <Text label="Address" value={draft.address} placeholder="Street, city, and ZIP" onChange={(address) => changeDraft({ ...draft, address })} />
-        <Area label="Hours" value={draft.hours} placeholder="Mon–Thu: 8 AM–5 PM" onChange={(hours) => changeDraft({ ...draft, hours })} />
-        <Area label="Services, separated by commas" value={draft.services.join(", ")} placeholder="Cleanings, crowns, implants" onChange={(value) => changeDraft({ ...draft, services: splitList(value) })} />
+        <Text label="Practice name" required error={issueFor(issues, "name")} hint={found.name} value={draft.name} placeholder="Lakeside Dental" onChange={(name) => changeDraft({ ...draft, name })} />
+        <Text label="Phone" required error={issueFor(issues, "phone")} hint={found.phone} value={draft.phone} placeholder="(737) 315-3818" onChange={(phone) => changeDraft({ ...draft, phone })} />
+        <Text label="Address" required error={issueFor(issues, "address")} hint={found.address} value={draft.address} placeholder="Street, city, and ZIP" onChange={(address) => changeDraft({ ...draft, address })} />
+        <Area label="Hours" required error={issueFor(issues, "hours")} hint={found.hours} value={draft.hours} placeholder="Mon–Thu: 8 AM–5 PM" onChange={(hours) => changeDraft({ ...draft, hours })} />
+        <Area label="Services, separated by commas" required error={issueFor(issues, "services")} hint={found.services} value={draft.services.join(", ")} placeholder="Cleanings, crowns, implants" onChange={(value) => changeDraft({ ...draft, services: splitList(value) })} />
         <Area label="Insurance accepted, separated by commas" value={draft.insurance.join(", ")} placeholder="Delta Dental, Cigna" onChange={(value) => changeDraft({ ...draft, insurance: splitList(value) })} />
         <Area label="Directions" value={draft.directions} placeholder="How patients find the office" onChange={(directions) => changeDraft({ ...draft, directions })} />
         <Area label="How patients should book" value={draft.bookingNote} placeholder="Call the office to schedule" onChange={(bookingNote) => changeDraft({ ...draft, bookingNote })} />
@@ -282,7 +320,10 @@ export default function Onboarding() {
           <p className={`text-sm ${error ? "text-destructive" : "text-muted-foreground"}`} role="status">
             {error || (saved ? "Saved" : dirty ? "Saving…" : "Review the details, then save.")}
           </p>
-          <Button type="submit" form="office-form" disabled={busy || !clinicId}>{busy ? "Saving…" : "Save and continue"}</Button>
+          <div className="flex items-center gap-2">
+            <Button type="button" variant="outline" onClick={saveDraft} disabled={busy || !clinicId}>Save draft</Button>
+            <Button type="submit" form="office-form" disabled={busy || !clinicId || issues.length > 0}>{busy ? "Saving…" : "Save and continue"}</Button>
+          </div>
         </div>
       </div>
     </AppShell>
@@ -293,22 +334,36 @@ function splitList(value: string): string[] {
   return value.split(",").map((item) => item.trim()).filter(Boolean);
 }
 
-function Text({ label, value, placeholder, onChange }: { label: string; value: string; placeholder: string; onChange: (value: string) => void }) {
+function Text({ label, value, placeholder, onChange, required = false, error = "", hint = false }: FieldProps) {
   const id = label.toLowerCase().replace(/[^a-z]+/g, "-");
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      <Input id={id} required={label === "Practice name"} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
+      <Label htmlFor={id}>{label}{required && <span className="text-destructive"> *</span>}</Label>
+      <Input id={id} value={value} placeholder={placeholder} aria-invalid={Boolean(error)} className={error ? "border-destructive" : ""} onChange={(event) => onChange(event.target.value)} />
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      {!error && hint && <p className="text-xs text-muted-foreground">Found on your site — please check</p>}
     </div>
   );
 }
 
-function Area({ label, value, placeholder, onChange }: { label: string; value: string; placeholder: string; onChange: (value: string) => void }) {
+function Area({ label, value, placeholder, onChange, required = false, error = "", hint = false }: FieldProps) {
   const id = label.toLowerCase().replace(/[^a-z]+/g, "-");
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      <Textarea id={id} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
+      <Label htmlFor={id}>{label}{required && <span className="text-destructive"> *</span>}</Label>
+      <Textarea id={id} value={value} placeholder={placeholder} aria-invalid={Boolean(error)} className={error ? "border-destructive" : ""} onChange={(event) => onChange(event.target.value)} />
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      {!error && hint && <p className="text-xs text-muted-foreground">Found on your site — please check</p>}
     </div>
   );
 }
+
+type FieldProps = {
+  label: string;
+  value: string;
+  placeholder: string;
+  onChange: (value: string) => void;
+  required?: boolean;
+  error?: string;
+  hint?: boolean;
+};

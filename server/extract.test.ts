@@ -3,9 +3,11 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { combineHours } from "./practice-hours.js";
 import { isGenericPracticeName, nameFromHostname } from "./practice-name.js";
+import { contactPageUrl, findPostalAddress } from "./practice-address.js";
 import { extractPractice } from "./scrape.js";
 
 const lakeside = readFileSync(new URL("./fixtures/lakeside.html", import.meta.url), "utf8");
+const lakesideMain = readFileSync(new URL("./fixtures/lakeside-main.html", import.meta.url), "utf8");
 const hillCountry = readFileSync(new URL("./fixtures/hill-country.html", import.meta.url), "utf8");
 const sample = readFileSync(new URL("../public/sample-practice.html", import.meta.url), "utf8");
 
@@ -27,6 +29,38 @@ test("Lakeside uses the logo name, phone, address, and clean hours", () => {
   assert.ok(draft.insurance.includes("Delta Dental"));
   assert.ok(draft.insurance.includes("Cigna"));
   assert.doesNotMatch(draft.hours, /Google Maps|6911|front desk/i);
+});
+
+test("the main Lakeside site keeps the suite address", () => {
+  const draft = extractPractice(lakesideMain, "https://www.lakesidedentalaustin.com/");
+  assert.equal(draft.phone, "(512) 249-5555");
+  assert.match(draft.address, /6911 Ranch Road 620 N/);
+  assert.match(draft.address, /Ste\. C-100/);
+  assert.match(draft.address, /Austin, TX 78732/);
+  assert.doesNotMatch(draft.address, /^5555/);
+  assert.match(
+    findPostalAddress("<p>(512) 249-5555 6911 Ranch Road 620 N, Ste. C-100 Austin, TX 78732</p>"),
+    /^6911 Ranch Road 620 N/,
+  );
+  assert.equal(
+    contactPageUrl(lakesideMain, new URL("https://www.lakesidedentalaustin.com/"))?.pathname,
+    "/contact.php",
+  );
+});
+
+test("address can come from a map link, microdata, or an address tag", () => {
+  assert.match(
+    findPostalAddress(`<a href="https://www.google.com/maps?q=6911+Ranch+Road+620+N,+Austin,+TX+78732">Map</a>`),
+    /6911 Ranch Road 620 N, Austin, TX 78732/,
+  );
+  assert.match(
+    findPostalAddress(
+      `<span itemprop="streetAddress">418 Main Street</span><span itemprop="addressLocality">Boerne</span><span itemprop="addressRegion">TX</span><span itemprop="postalCode">78006</span>`,
+    ),
+    /418 Main Street, Boerne, TX, 78006/,
+  );
+  assert.match(findPostalAddress(`<address>418 Main Street<br>Boerne, TX 78006</address>`), /418 Main Street/);
+  assert.match(findPostalAddress(`<address>418 Main Street<br>Boerne, TX 78006</address>`), /78006/);
 });
 
 test("Hill Country prefers the Dentist schema name and hours", () => {
