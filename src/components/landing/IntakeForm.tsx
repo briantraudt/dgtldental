@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { CountedInput } from '@/components/TextFields';
+import { FIELD_LIMITS } from '../../../server/field-limits.ts';
 import { Label } from '@/components/ui/label';
 import { CheckCircle } from 'lucide-react';
 
@@ -76,11 +77,12 @@ const IntakeForm = () => {
               <Label htmlFor="practiceName" className="text-gray-700 font-medium text-lg">
                 Practice Name
               </Label>
-              <Input
+              <CountedInput
                 id="practiceName"
                 name="practiceName"
                 type="text"
                 required
+                maxLength={FIELD_LIMITS.name}
                 value={formData.practiceName}
                 onChange={handleChange}
                 placeholder="Bright Smile Dental"
@@ -92,11 +94,12 @@ const IntakeForm = () => {
               <Label htmlFor="websiteUrl" className="text-gray-700 font-medium text-lg">
                 Website URL
               </Label>
-              <Input
+              <CountedInput
                 id="websiteUrl"
                 name="websiteUrl"
                 type="url"
                 required
+                maxLength={FIELD_LIMITS.website}
                 value={formData.websiteUrl}
                 onChange={handleChange}
                 placeholder="https://www.yourdentalpractice.com"
@@ -108,11 +111,12 @@ const IntakeForm = () => {
               <Label htmlFor="contactName" className="text-gray-700 font-medium text-lg">
                 Contact Name
               </Label>
-              <Input
+              <CountedInput
                 id="contactName"
                 name="contactName"
                 type="text"
                 required
+                maxLength={FIELD_LIMITS.name}
                 value={formData.contactName}
                 onChange={handleChange}
                 placeholder="Dr. Jane Smith"
@@ -124,11 +128,12 @@ const IntakeForm = () => {
               <Label htmlFor="email" className="text-gray-700 font-medium text-lg">
                 Email
               </Label>
-              <Input
+              <CountedInput
                 id="email"
                 name="email"
                 type="email"
                 required
+                maxLength={FIELD_LIMITS.email}
                 value={formData.email}
                 onChange={handleChange}
                 placeholder="jane@yourdentalpractice.com"

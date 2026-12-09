@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { CountedInput } from "@/components/TextFields";
+import { FIELD_LIMITS } from "../../server/field-limits.ts";
 import { Label } from "@/components/ui/label";
 import { supabase, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/integrations/supabase/client";
 import { api } from "@/lib/api";
@@ -66,11 +67,11 @@ export default function Signup() {
         <a href="mailto:hello@dgtldental.com" className="mt-8 inline-flex rounded-xl bg-primary px-4 py-3 text-sm text-primary-foreground">Email hello@dgtldental.com</a>
       ) : null}
       <form onSubmit={onSubmit} className={`mt-8 space-y-4 ${checkoutComingSoon ? "hidden" : ""}`}>
-        <Field label="Your name" value={form.fullName} onChange={(value) => set("fullName", value)} />
-        <Field label="Practice name" value={form.practiceName} onChange={(value) => set("practiceName", value)} />
-        <Field label="Office phone" value={form.phone} onChange={(value) => set("phone", value)} type="tel" />
-        <Field label="Email" value={form.email} onChange={(value) => set("email", value)} type="email" />
-        <Field label="Password" value={form.password} onChange={(value) => set("password", value)} type="password" />
+        <Field label="Your name" maxLength={FIELD_LIMITS.name} value={form.fullName} onChange={(value) => set("fullName", value)} />
+        <Field label="Practice name" maxLength={FIELD_LIMITS.name} value={form.practiceName} onChange={(value) => set("practiceName", value)} />
+        <Field label="Office phone" maxLength={FIELD_LIMITS.phone} value={form.phone} onChange={(value) => set("phone", value)} type="tel" />
+        <Field label="Email" maxLength={FIELD_LIMITS.email} value={form.email} onChange={(value) => set("email", value)} type="email" />
+        <Field label="Password" maxLength={FIELD_LIMITS.password} value={form.password} onChange={(value) => set("password", value)} type="password" />
         {error && <p className="text-sm text-destructive">{error}</p>}
         <Button type="submit" className="w-full" disabled={busy}>
           {busy ? "Starting checkout…" : "Continue to checkout"}
@@ -86,12 +87,12 @@ export default function Signup() {
   );
 }
 
-function Field({ label, value, onChange, type = "text" }: { label: string; value: string; onChange: (value: string) => void; type?: string }) {
+function Field({ label, value, onChange, type = "text", maxLength }: { label: string; value: string; maxLength: number; onChange: (value: string) => void; type?: string }) {
   const id = label.toLowerCase().replace(/[^a-z]+/g, "-");
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} required value={value} type={type} onChange={(event) => onChange(event.target.value)} />
+      <CountedInput id={id} required maxLength={maxLength} value={value} type={type} onChange={(event) => onChange(event.target.value)} />
     </div>
   );
 }

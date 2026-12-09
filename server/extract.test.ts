@@ -5,6 +5,8 @@ import { combineHours, dayStatusLabel, hoursTextFromWeek, weekFromHoursText } fr
 import { isGenericPracticeName, nameFromHostname } from "./practice-name.js";
 import { contactPageUrl, findPostalAddress } from "./practice-address.js";
 import { campaignHomes, extractPractice, robotsAllows } from "./scrape.js";
+import { locationDirections } from "./practice-directions.js";
+import { minRowsFor } from "./field-limits.js";
 
 const lakeside = readFileSync(new URL("./fixtures/lakeside.html", import.meta.url), "utf8");
 const lakesideMain = readFileSync(new URL("./fixtures/lakeside-main.html", import.meta.url), "utf8");
@@ -133,6 +135,24 @@ test("a campaign subdomain points at the main site and robots.txt is honored", (
   const robots = "User-agent: *\nDisallow: /private\n";
   assert.equal(robotsAllows(robots, "/contact"), true);
   assert.equal(robotsAllows(robots, "/private/info"), false);
+});
+
+test("directions keep the landmark and drop the sales pitch", () => {
+  const html = "<p>Our dental office is located on the northwest side of Austin, Texas, in the scenic Lake Travis area, at the intersection of RR 620 and RM 2222. At Lakeside Dental, you'll find a refreshing blend of small town friendliness and big city dental technology. We have a strong sense of community.</p>";
+  const draft = extractPractice(html, "https://www.lakesidedentalaustin.com/");
+  assert.match(draft.directions, /intersection of RR 620 and RM 2222/);
+  assert.doesNotMatch(draft.directions, /refreshing|friendliness|technology|community/);
+  assert.equal(draft.directions.endsWith("."), true);
+  const words = draft.directions.split(/\s+/);
+  assert.equal(words[words.length - 1], "2222.");
+  assert.equal(minRowsFor(500) >= 5 && minRowsFor(500) <= 6, true);
+  const long = `${"located beside the H-E-B landmark ".repeat(40)}.`;
+  const clipped = locationDirections(long, 80);
+  assert.ok(clipped.length <= 80);
+  assert.match(clipped, /^located beside/);
+  for (const word of clipped.split(/\s+/)) {
+    assert.equal(long.includes(word.replace(/[.,]$/, "")), true);
+  }
 });
 
 test("duplicate hour sentences collapse", () => {

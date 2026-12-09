@@ -4,7 +4,8 @@ import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { AutoGrowTextarea, CountedInput } from "@/components/TextFields";
+import { FIELD_LIMITS } from "../../server/field-limits.ts";
 import { supabase } from "@/integrations/supabase/client";
 import { api } from "@/lib/api";
 import { HoursGrid } from "@/components/HoursGrid";
@@ -373,17 +374,20 @@ export default function Onboarding() {
         ))}
       </div>
       <form onSubmit={scrape} className={`mt-6 flex gap-2 ${step === 0 ? "" : "hidden"}`}>
-        <Input
-          type="url"
-          required
-          placeholder="https://your-office.com"
-          value={url}
-          onChange={(event) => {
-            setUrl(event.target.value);
-            setDirty(true);
-            setSaved(false);
-          }}
-        />
+        <div className="min-w-0 flex-1">
+          <CountedInput
+            type="url"
+            required
+            maxLength={FIELD_LIMITS.website}
+            placeholder="https://your-office.com"
+            value={url}
+            onChange={(event) => {
+              setUrl(event.target.value);
+              setDirty(true);
+              setSaved(false);
+            }}
+          />
+        </div>
         <Button type="submit" disabled={busy || !clinicId}>Read site</Button>
       </form>
       <p className="mt-2 text-xs text-muted-foreground">
@@ -401,7 +405,7 @@ export default function Onboarding() {
           {findings.map((finding) => (
             <p key={finding.field} className="text-sm">
               <span className="font-medium">{finding.label}</span> · {Math.round(finding.confidence * 100)}% confidence
-              <br />{finding.value}
+              <br /><span className="whitespace-pre-wrap break-words">{finding.value}</span>
               {finding.snippet && <span className="block text-muted-foreground">From the page: {finding.snippet}</span>}
             </p>
           ))}
@@ -421,27 +425,27 @@ export default function Onboarding() {
       )}
       <form id="office-form" onSubmit={save} className="mt-8 space-y-4">
         <div className={step === 1 ? "space-y-4" : "hidden"}>
-        <Text label="Practice name" required error={issueFor(issues, "name")} hint={found.name} value={draft.name} placeholder="Lakeside Dental" onChange={(name) => changeDraft({ ...draft, name })} />
-        <Text label="Phone" required error={issueFor(issues, "phone")} hint={found.phone} value={draft.phone} placeholder="(737) 315-3818" onChange={(phone) => changeDraft({ ...draft, phone })} />
-        <Area label="Short about text" value={draft.about} placeholder="A short description of the practice" onChange={(about) => changeDraft({ ...draft, about })} />
+        <Text label="Practice name" maxLength={FIELD_LIMITS.name} required error={issueFor(issues, "name")} hint={found.name} value={draft.name} placeholder="Lakeside Dental" onChange={(name) => changeDraft({ ...draft, name })} />
+        <Text label="Phone" maxLength={FIELD_LIMITS.phone} required error={issueFor(issues, "phone")} hint={found.phone} value={draft.phone} placeholder="(737) 315-3818" onChange={(phone) => changeDraft({ ...draft, phone })} />
+        <Area label="Short about text" maxLength={FIELD_LIMITS.about} value={draft.about} placeholder="A short description of the practice" onChange={(about) => changeDraft({ ...draft, about })} />
         </div>
         <div className={step === 2 ? "space-y-4" : "hidden"}>
-        <Text label="Address" required error={issueFor(issues, "address")} hint={found.address} value={draft.address} placeholder="Street, city, and ZIP" onChange={(address) => changeDraft({ ...draft, address })} />
-        <Area label="Directions" value={draft.directions} placeholder="How patients find the office" onChange={(directions) => changeDraft({ ...draft, directions })} />
+        <Text label="Address" maxLength={FIELD_LIMITS.address} required error={issueFor(issues, "address")} hint={found.address} value={draft.address} placeholder="Street, city, and ZIP" onChange={(address) => changeDraft({ ...draft, address })} />
+        <Area label="Directions" maxLength={FIELD_LIMITS.directions} value={draft.directions} placeholder="How patients find the office" onChange={(directions) => changeDraft({ ...draft, directions })} />
         <OfficeSections profile={profile} part="location" onChange={(next) => { setProfile(next); setDirty(true); setSaved(false); }} />
         <HolidayEditor holidays={profile.holidays} onChange={(holidays) => { setProfile({ ...profile, holidays }); setDirty(true); setSaved(false); }} />
         </div>
         <div className={step === 3 ? "space-y-4" : "hidden"}>
-        <Area label="Services, separated by commas" required error={issueFor(issues, "services")} hint={found.services} value={draft.services.join(", ")} placeholder="Cleanings, crowns, implants" onChange={(value) => changeDraft({ ...draft, services: splitList(value) })} />
+        <Area label="Services, separated by commas" maxLength={FIELD_LIMITS.services} required error={issueFor(issues, "services")} hint={found.services} value={draft.services.join(", ")} placeholder="Cleanings, crowns, implants" onChange={(value) => changeDraft({ ...draft, services: splitList(value) })} />
         <ServiceChecklist choices={profile.serviceChoices} onChange={(serviceChoices) => { setProfile({ ...profile, serviceChoices }); setDirty(true); setSaved(false); }} />
         <OfficeSections profile={profile} part="patients" onChange={(next) => { setProfile(next); setDirty(true); setSaved(false); }} />
         </div>
         <div className={step === 4 ? "space-y-4" : "hidden"}>
-        <Area label="Insurance accepted, separated by commas" value={draft.insurance.join(", ")} placeholder="Delta Dental, Cigna" onChange={(value) => changeDraft({ ...draft, insurance: splitList(value) })} />
+        <Area label="Insurance accepted, separated by commas" maxLength={FIELD_LIMITS.insurance} value={draft.insurance.join(", ")} placeholder="Delta Dental, Cigna" onChange={(value) => changeDraft({ ...draft, insurance: splitList(value) })} />
         <OfficeSections profile={profile} part="insurance" onChange={(next) => { setProfile(next); setDirty(true); setSaved(false); }} />
         </div>
         <div className={step === 5 ? "space-y-4" : "hidden"}>
-        <Area label="How patients should book" value={draft.bookingNote} placeholder="Call the office to schedule" onChange={(bookingNote) => changeDraft({ ...draft, bookingNote })} />
+        <Area label="How patients should book" maxLength={FIELD_LIMITS.booking} value={draft.bookingNote} placeholder="Call the office to schedule" onChange={(bookingNote) => changeDraft({ ...draft, bookingNote })} />
         <OfficeSections profile={profile} part="booking" onChange={(next) => { setProfile(next); setDirty(true); setSaved(false); }} />
         </div>
         <div className={step === 6 ? "space-y-4" : "hidden"}>
@@ -491,10 +495,10 @@ function HolidayEditor({ holidays, onChange }: { holidays: OfficeProfile["holida
       <p className="text-sm font-medium">Holiday closures and special hours</p>
       {holidays.map((holiday, index) => (
         <div key={`${holiday.start}-${index}`} className="grid gap-2 sm:grid-cols-4">
-          <Input aria-label="Holiday name" value={holiday.label} placeholder="Christmas" onChange={(event) => onChange(holidays.map((item, itemIndex) => itemIndex === index ? { ...item, label: event.target.value } : item))} />
+          <CountedInput aria-label="Holiday name" maxLength={FIELD_LIMITS.holiday} value={holiday.label} placeholder="Christmas" onChange={(event) => onChange(holidays.map((item, itemIndex) => itemIndex === index ? { ...item, label: event.target.value } : item))} />
           <Input aria-label="Starts" type="date" value={holiday.start} onChange={(event) => onChange(holidays.map((item, itemIndex) => itemIndex === index ? { ...item, start: event.target.value } : item))} />
           <Input aria-label="Ends" type="date" value={holiday.end} onChange={(event) => onChange(holidays.map((item, itemIndex) => itemIndex === index ? { ...item, end: event.target.value } : item))} />
-          <Input aria-label="Note" value={holiday.note} placeholder="Closed" onChange={(event) => onChange(holidays.map((item, itemIndex) => itemIndex === index ? { ...item, note: event.target.value } : item))} />
+          <CountedInput aria-label="Note" maxLength={FIELD_LIMITS.holiday} value={holiday.note} placeholder="Closed" onChange={(event) => onChange(holidays.map((item, itemIndex) => itemIndex === index ? { ...item, note: event.target.value } : item))} />
         </div>
       ))}
       <Button type="button" variant="outline" onClick={() => onChange([...holidays, { label: "", start: "", end: "", note: "Closed" }])}>Add a closure</Button>
@@ -506,24 +510,24 @@ function splitList(value: string): string[] {
   return value.split(",").map((item) => item.trim()).filter(Boolean);
 }
 
-function Text({ label, value, placeholder, onChange, required = false, error = "", hint = false }: FieldProps) {
+function Text({ label, value, placeholder, onChange, maxLength, required = false, error = "", hint = false }: FieldProps) {
   const id = fieldSlug(label);
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}{required && <span className="text-destructive"> *</span>}</Label>
-      <Input id={id} value={value} placeholder={placeholder} aria-invalid={Boolean(error)} className={error ? "border-destructive" : ""} onChange={(event) => onChange(event.target.value)} />
+      <CountedInput id={id} maxLength={maxLength} value={value} placeholder={placeholder} aria-invalid={Boolean(error)} className={error ? "border-destructive" : ""} onChange={(event) => onChange(event.target.value)} />
       {error && <p className="text-sm text-destructive">{error}</p>}
       {!error && hint && <p className="text-xs text-muted-foreground">Found on your site — please check</p>}
     </div>
   );
 }
 
-function Area({ label, value, placeholder, onChange, required = false, error = "", hint = false }: FieldProps) {
+function Area({ label, value, placeholder, onChange, maxLength, required = false, error = "", hint = false }: FieldProps) {
   const id = fieldSlug(label);
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}{required && <span className="text-destructive"> *</span>}</Label>
-      <Textarea id={id} value={value} placeholder={placeholder} aria-invalid={Boolean(error)} className={error ? "border-destructive" : ""} onChange={(event) => onChange(event.target.value)} />
+      <AutoGrowTextarea id={id} maxLength={maxLength} value={value} placeholder={placeholder} aria-invalid={Boolean(error)} className={error ? "border-destructive" : ""} onChange={(event) => onChange(event.target.value)} />
       {error && <p className="text-sm text-destructive">{error}</p>}
       {!error && hint && <p className="text-xs text-muted-foreground">Found on your site — please check</p>}
     </div>
@@ -534,6 +538,7 @@ type FieldProps = {
   label: string;
   value: string;
   placeholder: string;
+  maxLength: number;
   onChange: (value: string) => void;
   required?: boolean;
   error?: string;

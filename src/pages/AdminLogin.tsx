@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { CountedInput } from '@/components/TextFields';
+import { FIELD_LIMITS } from '../../server/field-limits.ts';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Lock } from 'lucide-react';
@@ -65,9 +66,10 @@ const AdminLogin = () => {
             )}
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
-              <Input
+              <CountedInput
                 id="email"
                 type="email"
+                maxLength={FIELD_LIMITS.email}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -75,9 +77,10 @@ const AdminLogin = () => {
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
-              <Input
+              <CountedInput
                 id="password"
                 type="password"
+                maxLength={FIELD_LIMITS.password}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
