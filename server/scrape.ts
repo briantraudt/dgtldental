@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { lookup } from "node:dns/promises";
 import net from "node:net";
+import { contactPageUrl, findPostalAddress, hasZip } from "./practice-address.js";
 import { combineHours, hoursFromSchemaNode } from "./practice-hours.js";
 import { choosePracticeName } from "./practice-name.js";
 
@@ -118,11 +119,11 @@ export function extractPractice(html: string, pageUrl: string): PracticeDraft {
   const text = htmlToText(html);
   draft.name = choosePracticeName(html, pageUrl, jsonLd.name || "");
   if (jsonLd.phone) draft.phone = jsonLd.phone;
-  if (jsonLd.address) draft.address = jsonLd.address;
+  if (jsonLd.address && hasZip(jsonLd.address)) draft.address = jsonLd.address;
   draft.hours = combineHours(jsonLd.hours || "", text);
 
   if (!draft.phone) draft.phone = findPhone(text);
-  if (!draft.address) draft.address = findAddress(text);
+  if (!draft.address) draft.address = findPostalAddress(html);
 
   draft.services = findServices(text);
   draft.insurance = findInsurance(text);
@@ -160,12 +161,10 @@ export async function scrapePractice(rawUrl: string): Promise<PracticeDraft> {
   const first = extractPractice(firstHtml, firstUrl.toString());
 
   const extras: PracticeDraft[] = [first];
-  if (!first.hours || !first.phone || first.services.length === 0) {
-    const paths = ["/contact", "/contact-us", "/about", "/services"];
-    for (const path of paths) {
-      if (extras.length >= 3) break;
-      const next = new URL(path, firstUrl);
-      if (next.host !== firstUrl.host) continue;
+  if (!first.address || !first.hours || !first.phone || first.services.length === 0) {
+    const linked = contactPageUrl(firstHtml, firstUrl);
+    const next = linked && linked.href !== firstUrl.href ? linked : null;
+    if (next) {
       try {
         const html = await fetchHtml(next);
         extras.push(extractPractice(html, next.toString()));
@@ -380,13 +379,6 @@ function formatPhone(value: string): string {
   const ten = digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
   if (ten.length !== 10) return value.trim();
   return `(${ten.slice(0, 3)}) ${ten.slice(3, 6)}-${ten.slice(6)}`;
-}
-
-function findAddress(text: string): string {
-  const match = text.match(
-    /\d{1,6}\s+[A-Za-z0-9.'\-\s]{2,40}\b(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr|Lane|Ln|Way|Parkway|Pkwy|Highway|Hwy)\b[^.\n]{0,60}?\b[A-Z]{2}\b\s+\d{5}(?:-\d{4})?/i,
-  );
-  return match ? clean(match[0]) : "";
 }
 
 function findServices(text: string): string[] {

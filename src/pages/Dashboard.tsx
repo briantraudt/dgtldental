@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { api } from "@/lib/api";
+import { issueFor, issueSummary, officeIssues } from "@/lib/office-fields";
 import { practiceDb } from "@/lib/practice-db";
 
 type Clinic = {
@@ -47,6 +48,19 @@ export default function Dashboard() {
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
   const [tab, setTab] = useState("leads");
+  const [form, setForm] = useState({
+    name: "",
+    phone: "",
+    address: "",
+    website: "",
+    hours: "",
+    services: "",
+    insurance: "",
+    directions: "",
+    booking: "",
+    about: "",
+    emergency: "",
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -79,6 +93,19 @@ export default function Dashboard() {
     ]);
     if (cancelled) return;
     setClinic(clinicRow);
+    setForm({
+      name: shown(clinicRow.name),
+      phone: shown(clinicRow.phone),
+      address: shown(clinicRow.address),
+      website: shown(clinicRow.website_url),
+      hours: shown(clinicRow.office_hours),
+      services: shownList(clinicRow.services_offered),
+      insurance: shownList(clinicRow.insurance_accepted),
+      directions: shown(clinicRow.directions),
+      booking: shown(clinicRow.booking_note),
+      about: shown(clinicRow.about),
+      emergency: shown(clinicRow.emergency_instructions),
+    });
     setLeads((leadRes.data || []) as Lead[]);
     setMessages((messageRes.data || []) as Message[]);
     setUsage(Number((usageRes.data as { message_count?: number } | null)?.message_count || 0));
@@ -139,30 +166,41 @@ export default function Dashboard() {
     }
   }
 
-  async function saveKnowledge(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function saveKnowledge(event: React.FormEvent<HTMLFormElement> | null, live: boolean) {
+    event?.preventDefault();
     if (!clinic) return;
-    const form = new FormData(event.currentTarget);
+    const services = form.services.split(",").map((item) => item.trim()).filter((item) => item && !/^pending\b/i.test(item));
+    const issues = officeIssues({
+      name: form.name,
+      phone: form.phone,
+      address: form.address,
+      hours: form.hours,
+      services,
+    });
+    if (live && issues.length > 0) {
+      setError(issueSummary(issues.length));
+      return;
+    }
     setBusy(true);
     setError("");
-    const clean = (value: FormDataEntryValue | null) => {
-      const text = String(value || "").trim();
-      return /^pending\b/i.test(text) ? "" : text;
-    };
-    const { error: updateError } = await practiceDb().from("clinics").update({
-      name: clean(form.get("name")),
-      phone: clean(form.get("phone")),
-      address: clean(form.get("address")),
-      office_hours: clean(form.get("hours")),
-      services_offered: String(form.get("services") || "").split(",").map((item) => item.trim()).filter((item) => item && !/^pending\b/i.test(item)),
-      insurance_accepted: String(form.get("insurance") || "").split(",").map((item) => item.trim()).filter((item) => item && !/^pending\b/i.test(item)),
-      directions: clean(form.get("directions")),
-      booking_note: clean(form.get("booking")),
-      about: clean(form.get("about")),
-      emergency_instructions: clean(form.get("emergency")),
-      website_url: clean(form.get("website")),
+    const clean = (value: string) => (/^pending\b/i.test(value.trim()) ? "" : value.trim());
+    const update: Record<string, unknown> = {
+      name: clean(form.name),
+      phone: clean(form.phone),
+      address: clean(form.address),
+      office_hours: clean(form.hours),
+      services_offered: services,
+      insurance_accepted: form.insurance.split(",").map((item) => item.trim()).filter((item) => item && !/^pending\b/i.test(item)),
+      directions: clean(form.directions),
+      booking_note: clean(form.booking),
+      about: clean(form.about),
+      emergency_instructions: clean(form.emergency),
+      website_url: clean(form.website),
       updated_at: new Date().toISOString(),
-    }).eq("clinic_id", clinic.clinic_id);
+    };
+    if (live) update.onboarding_complete = true;
+    else if (issues.length > 0) update.onboarding_complete = false;
+    const { error: updateError } = await practiceDb().from("clinics").update(update).eq("clinic_id", clinic.clinic_id);
     setBusy(false);
     if (updateError) setError(updateError.message);
     else {
@@ -203,6 +241,13 @@ export default function Dashboard() {
   }
 
   const active = clinic.subscription_status === "trialing" || clinic.subscription_status === "active";
+  const knowledgeIssues = officeIssues({
+    name: form.name,
+    phone: form.phone,
+    address: form.address,
+    hours: form.hours,
+    services: form.services.split(",").map((item) => item.trim()).filter(Boolean),
+  });
 
   return (
     <AppShell wide reserveBottom={tab === "knowledge"}>
@@ -265,18 +310,23 @@ export default function Dashboard() {
         </TabsContent>
 
         <TabsContent value="knowledge" className="mt-4">
-          <form id="knowledge-form" onSubmit={saveKnowledge} className="space-y-3">
-            <Field name="name" label="Practice name" defaultValue={shown(clinic.name)} placeholder="Lakeside Dental" />
-            <Field name="phone" label="Phone" defaultValue={shown(clinic.phone)} placeholder="(737) 315-3818" />
-            <Field name="address" label="Address" defaultValue={shown(clinic.address)} placeholder="Street, city, and ZIP" />
-            <Field name="website" label="Website" defaultValue={shown(clinic.website_url)} placeholder="https://your-office.com" />
-            <Area name="hours" label="Hours" defaultValue={shown(clinic.office_hours)} placeholder="Mon–Thu: 8 AM–5 PM" />
-            <Area name="services" label="Services, comma separated" defaultValue={shownList(clinic.services_offered)} placeholder="Cleanings, crowns, implants" />
-            <Area name="insurance" label="Insurance, comma separated" defaultValue={shownList(clinic.insurance_accepted)} placeholder="Delta Dental, Cigna" />
-            <Area name="directions" label="Directions" defaultValue={shown(clinic.directions)} placeholder="How patients find the office" />
-            <Area name="booking" label="How to book or ask for a call" defaultValue={shown(clinic.booking_note)} placeholder="Call the office to schedule" />
-            <Area name="about" label="About" defaultValue={shown(clinic.about)} placeholder="A short description of the practice" />
-            <Area name="emergency" label="What to say in an urgent case" defaultValue={shown(clinic.emergency_instructions)} placeholder="Call 911 for a medical emergency, or call the office" />
+          {knowledgeIssues.length > 0 && (
+            <p className="mb-4 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert">
+              {issueSummary(knowledgeIssues.length)}
+            </p>
+          )}
+          <form id="knowledge-form" onSubmit={(event) => saveKnowledge(event, false)} className="space-y-3">
+            <Field name="name" label="Practice name" required error={issueFor(knowledgeIssues, "name")} value={form.name} onChange={(name) => setForm({ ...form, name })} placeholder="Lakeside Dental" />
+            <Field name="phone" label="Phone" required error={issueFor(knowledgeIssues, "phone")} value={form.phone} onChange={(phone) => setForm({ ...form, phone })} placeholder="(737) 315-3818" />
+            <Field name="address" label="Address" required error={issueFor(knowledgeIssues, "address")} value={form.address} onChange={(address) => setForm({ ...form, address })} placeholder="Street, city, and ZIP" />
+            <Field name="website" label="Website" value={form.website} onChange={(website) => setForm({ ...form, website })} placeholder="https://your-office.com" />
+            <Area name="hours" label="Hours" required error={issueFor(knowledgeIssues, "hours")} value={form.hours} onChange={(hours) => setForm({ ...form, hours })} placeholder="Mon–Thu: 8 AM–5 PM" />
+            <Area name="services" label="Services, comma separated" required error={issueFor(knowledgeIssues, "services")} value={form.services} onChange={(services) => setForm({ ...form, services })} placeholder="Cleanings, crowns, implants" />
+            <Area name="insurance" label="Insurance, comma separated" value={form.insurance} onChange={(insurance) => setForm({ ...form, insurance })} placeholder="Delta Dental, Cigna" />
+            <Area name="directions" label="Directions" value={form.directions} onChange={(directions) => setForm({ ...form, directions })} placeholder="How patients find the office" />
+            <Area name="booking" label="How to book or ask for a call" value={form.booking} onChange={(booking) => setForm({ ...form, booking })} placeholder="Call the office to schedule" />
+            <Area name="about" label="About" value={form.about} onChange={(about) => setForm({ ...form, about })} placeholder="A short description of the practice" />
+            <Area name="emergency" label="What to say in an urgent case" value={form.emergency} onChange={(emergency) => setForm({ ...form, emergency })} placeholder="Call 911 for a medical emergency, or call the office" />
           </form>
           <form onSubmit={addQa} className="mt-8 space-y-3 border-t border-border pt-6">
             <h2 className="text-lg font-medium">Extra answers</h2>
@@ -326,7 +376,10 @@ export default function Dashboard() {
             <p className={`text-sm ${error ? "text-destructive" : "text-muted-foreground"}`} role="status">
               {error || notice || "Edit any field, then save."}
             </p>
-            <Button type="submit" form="knowledge-form" disabled={busy}>{busy ? "Saving…" : "Save"}</Button>
+            <div className="flex items-center gap-2">
+              <Button type="submit" form="knowledge-form" variant="outline" disabled={busy}>{busy ? "Saving…" : "Save draft"}</Button>
+              <Button type="button" onClick={() => saveKnowledge(null, true)} disabled={busy || knowledgeIssues.length > 0}>{busy ? "Saving…" : "Save and go live"}</Button>
+            </div>
           </div>
         </div>
       )}
@@ -354,20 +407,54 @@ function Stat({ label, value, detail }: { label: string; value: string; detail: 
   );
 }
 
-function Field({ name, label, defaultValue = "", placeholder = "" }: { name: string; label: string; defaultValue?: string; placeholder?: string }) {
+function Field({
+  name,
+  label,
+  value,
+  onChange,
+  placeholder = "",
+  required = false,
+  error = "",
+}: {
+  name: string;
+  label: string;
+  value?: string;
+  onChange?: (value: string) => void;
+  placeholder?: string;
+  required?: boolean;
+  error?: string;
+}) {
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={name}>{label}</Label>
-      <Input id={name} name={name} defaultValue={defaultValue} placeholder={placeholder} />
+      <Label htmlFor={name}>{label}{required && <span className="text-destructive"> *</span>}</Label>
+      <Input id={name} name={name} value={value} onChange={onChange ? (event) => onChange(event.target.value) : undefined} placeholder={placeholder} aria-invalid={Boolean(error)} className={error ? "border-destructive" : ""} />
+      {error && <p className="text-sm text-destructive">{error}</p>}
     </div>
   );
 }
 
-function Area({ name, label, defaultValue = "", placeholder = "" }: { name: string; label: string; defaultValue?: string; placeholder?: string }) {
+function Area({
+  name,
+  label,
+  value,
+  onChange,
+  placeholder = "",
+  required = false,
+  error = "",
+}: {
+  name: string;
+  label: string;
+  value?: string;
+  onChange?: (value: string) => void;
+  placeholder?: string;
+  required?: boolean;
+  error?: string;
+}) {
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={name}>{label}</Label>
-      <Textarea id={name} name={name} defaultValue={defaultValue} placeholder={placeholder} />
+      <Label htmlFor={name}>{label}{required && <span className="text-destructive"> *</span>}</Label>
+      <Textarea id={name} name={name} value={value} onChange={onChange ? (event) => onChange(event.target.value) : undefined} placeholder={placeholder} aria-invalid={Boolean(error)} className={error ? "border-destructive" : ""} />
+      {error && <p className="text-sm text-destructive">{error}</p>}
     </div>
   );
 }
