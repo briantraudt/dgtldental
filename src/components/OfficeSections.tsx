@@ -40,6 +40,8 @@ export function OfficeSections({ profile, onChange }: { profile: OfficeProfile; 
         <Field label="Dentist name" value={profile.providers.name} onChange={(name) => set("providers", { name })} />
         <Field label="Credentials" value={profile.providers.credentials} onChange={(credentials) => set("providers", { credentials })} />
         <Field label="Languages spoken" value={profile.languages.spoken} onChange={(spoken) => set("languages", { spoken })} />
+        <Field label="Text number" value={profile.contact.textPhone} onChange={(textPhone) => set("contact", { textPhone })} />
+        <Field label="Public email" value={profile.contact.email} onChange={(email) => set("contact", { email })} />
         <Field label="Parking" value={profile.location.parking} onChange={(parking) => set("location", { parking })} />
         <Field label="Accessibility" value={profile.location.accessibility} onChange={(accessibility) => set("location", { accessibility })} />
         <Field label="Sedation or comfort options" value={profile.services.sedation} onChange={(sedation) => set("services", { sedation })} />

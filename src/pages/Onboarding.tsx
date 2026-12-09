@@ -224,7 +224,7 @@ export default function Onboarding() {
     setBusy(true);
     setError("");
     try {
-      const result = await api<{ draft: Draft }>("/api/onboarding/scrape", { url });
+      const result = await api<{ draft: Draft & { email?: string; textPhone?: string; bookingUrl?: string } }>("/api/onboarding/scrape", { url });
       const keep = (current: string, incoming: string) => (current.trim() ? current : incoming);
       const next: Draft = {
         ...draft,
@@ -239,6 +239,14 @@ export default function Onboarding() {
         about: keep(draft.about, result.draft.about),
       };
       if (!draft.hours.trim()) setWeek(weekFromHoursText(next.hours));
+      setProfile((current) => ({
+        ...current,
+        contact: {
+          textPhone: current.contact.textPhone || result.draft.textPhone || "",
+          email: current.contact.email || result.draft.email || "",
+        },
+        booking: { ...current.booking, url: current.booking.url || result.draft.bookingUrl || "" },
+      }));
       setDraft(next);
       const failure = await persist(next, url, false);
       setFound({

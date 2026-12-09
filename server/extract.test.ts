@@ -112,6 +112,20 @@ test("hours become a per-day grid and a re-scan keeps typed values", () => {
   assert.equal(hours, "Mon: 9 AM–3 PM");
 });
 
+test("insurance words in ordinary sentences are not accepted plans", () => {
+  const html = "<p>The principal dentist leads our team. Parents or legal guardian must sign consent for minors. We do not accept Medicaid. Our spirit of care.</p>";
+  const draft = extractPractice(html, "https://example.com/");
+  assert.deepEqual(draft.insurance, []);
+});
+
+test("a text line, email, and booking link are read from the page", () => {
+  const html = `<a href="sms:+15122495555">Text</a><a href="mailto:smile@lakesidedentalaustin.com">Email</a><a href="https://leadsmanagementweb.revenuewell.com/book">Book</a>`;
+  const draft = extractPractice(html, "https://example.com/");
+  assert.equal(draft.textPhone, "(512) 249-5555");
+  assert.equal(draft.email, "smile@lakesidedentalaustin.com");
+  assert.match(draft.bookingUrl, /revenuewell/);
+});
+
 test("duplicate hour sentences collapse", () => {
   const hours = combineHours(
     "",

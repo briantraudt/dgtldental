@@ -7,6 +7,7 @@ export type OfficeProfile = {
   emergency: { sameDay: string; instructions: string };
   providers: { name: string; credentials: string };
   languages: { spoken: string };
+  contact: { textPhone: string; email: string };
   location: { parking: string; accessibility: string };
   services: { sedation: string };
 };
@@ -20,6 +21,7 @@ export const emptyProfile = (): OfficeProfile => ({
   emergency: { sameDay: "", instructions: "" },
   providers: { name: "", credentials: "" },
   languages: { spoken: "" },
+  contact: { textPhone: "", email: "" },
   location: { parking: "", accessibility: "" },
   services: { sedation: "" },
 });
@@ -37,6 +39,7 @@ export function profileFromUnknown(value: unknown): OfficeProfile {
     emergency: { ...base.emergency, ...(source.emergency || {}) },
     providers: { ...base.providers, ...(source.providers || {}) },
     languages: { ...base.languages, ...(source.languages || {}) },
+    contact: { ...base.contact, ...(source.contact || {}) },
     location: { ...base.location, ...(source.location || {}) },
     services: { ...base.services, ...(source.services || {}) },
   };
