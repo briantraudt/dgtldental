@@ -22,6 +22,7 @@ test("Lakeside uses the logo name, phone, address, and clean hours", () => {
   const draft = extractPractice(lakeside, "https://lp.lakesidedentalaustin.com/");
   assert.equal(draft.name, "Lakeside Dental");
   assert.equal(draft.phone, "(737) 315-3818");
+  assert.ok(draft.findings.some((finding) => finding.field === "phone" && finding.confidence >= 0.8));
   assert.match(draft.address, /6911 Ranch Rd 620 N/);
   assert.match(draft.address, /78732/);
   assert.equal(draft.hours, "Mon–Thu: 8 AM–5 PM\nFri: By appointment\nSat–Sun: Closed");

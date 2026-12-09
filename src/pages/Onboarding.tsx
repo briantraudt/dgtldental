@@ -62,6 +62,8 @@ export default function Onboarding() {
   const [week, setWeek] = useState<HourDay[]>(() => weekFromHoursText(""));
   const [profile, setProfile] = useState<OfficeProfile>(() => emptyProfile());
   const [step, setStep] = useState(0);
+  const [findings, setFindings] = useState<{ field: string; label: string; value: string; snippet: string; url: string; confidence: number }[]>([]);
+  const [diffs, setDiffs] = useState<{ field: keyof Draft; label: string; current: string; incoming: string }[]>([]);
   const draftRef = useRef(draft);
   const urlRef = useRef(url);
   const dirtyRef = useRef(dirty);
@@ -228,20 +230,20 @@ export default function Onboarding() {
     setBusy(true);
     setError("");
     try {
-      const result = await api<{ draft: Draft & { email?: string; textPhone?: string; bookingUrl?: string } }>("/api/onboarding/scrape", { url });
-      const keep = (current: string, incoming: string) => (current.trim() ? current : incoming);
-      const next: Draft = {
-        ...draft,
-        name: keep(draft.name, result.draft.name),
-        phone: keep(draft.phone, result.draft.phone),
-        address: keep(draft.address, result.draft.address),
-        hours: keep(draft.hours, result.draft.hours),
-        services: draft.services.length ? draft.services : result.draft.services,
-        insurance: draft.insurance.length ? draft.insurance : result.draft.insurance,
-        directions: keep(draft.directions, result.draft.directions),
-        bookingNote: keep(draft.bookingNote, result.draft.bookingNote),
-        about: keep(draft.about, result.draft.about),
-      };
+      const result = await api<{ draft: Draft & { email?: string; textPhone?: string; bookingUrl?: string; findings?: { field: string; label: string; value: string; snippet: string; url: string; confidence: number }[] } }>("/api/onboarding/scrape", { url });
+      const fields = ["name", "phone", "address", "hours", "directions", "bookingNote", "about"] as const;
+      const labels: Record<string, string> = { name: "Practice name", phone: "Phone", address: "Address", hours: "Hours", directions: "Directions", bookingNote: "Booking", about: "About" };
+      const next: Draft = { ...draft, services: draft.services.length ? draft.services : result.draft.services, insurance: draft.insurance.length ? draft.insurance : result.draft.insurance };
+      const nextDiffs: { field: keyof Draft; label: string; current: string; incoming: string }[] = [];
+      for (const field of fields) {
+        const current = String(draft[field] || "");
+        const incoming = String(result.draft[field] || "");
+        if (!incoming.trim()) continue;
+        if (!current.trim()) next[field] = incoming as never;
+        else if (current.trim() !== incoming.trim()) nextDiffs.push({ field, label: labels[field], current, incoming });
+      }
+      setDiffs(nextDiffs);
+      setFindings(result.draft.findings || []);
       if (!draft.hours.trim()) setWeek(weekFromHoursText(next.hours));
       setProfile((current) => ({
         ...current,
@@ -299,6 +301,12 @@ export default function Onboarding() {
 
   const active = status === "trialing" || status === "active";
   const issues = officeIssues(draft);
+
+  function takeDiff(diff: { field: keyof Draft; incoming: string }) {
+    changeDraft({ ...draftRef.current, [diff.field]: diff.incoming });
+    if (diff.field === "hours") setWeek(weekFromHoursText(diff.incoming));
+    setDiffs((current) => current.filter((item) => item.field !== diff.field));
+  }
 
   function moveStep(next: number) {
     const bounded = Math.min(Math.max(next, 0), STEPS.length - 1);
@@ -367,6 +375,30 @@ export default function Onboarding() {
         </p>
       )}
       {error && <p className="mt-3 text-sm text-destructive" role="alert">{error}</p>}
+      {findings.length > 0 && (
+        <div className="mt-4 space-y-2 rounded-xl border border-border p-4">
+          <h2 className="text-lg font-medium">Confirm what we found</h2>
+          {findings.map((finding) => (
+            <p key={finding.field} className="text-sm">
+              <span className="font-medium">{finding.label}</span> · {Math.round(finding.confidence * 100)}% confidence
+              <br />{finding.value}
+              {finding.snippet && <span className="block text-muted-foreground">From the page: {finding.snippet}</span>}
+            </p>
+          ))}
+        </div>
+      )}
+      {diffs.length > 0 && (
+        <div className="mt-4 space-y-3">
+          {diffs.map((diff) => (
+            <div key={diff.field} className="rounded-xl border border-border p-3 text-sm">
+              <p className="font-medium">{diff.label} changed on the site</p>
+              <p className="mt-1">Yours: {diff.current}</p>
+              <p>Site: {diff.incoming}</p>
+              <Button type="button" variant="outline" className="mt-2" onClick={() => takeDiff(diff)}>Use the site version</Button>
+            </div>
+          ))}
+        </div>
+      )}
       <form id="office-form" onSubmit={save} className="mt-8 space-y-4">
         <div className={step === 1 ? "space-y-4" : "hidden"}>
         <Text label="Practice name" required error={issueFor(issues, "name")} hint={found.name} value={draft.name} placeholder="Lakeside Dental" onChange={(name) => changeDraft({ ...draft, name })} />

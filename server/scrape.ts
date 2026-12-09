@@ -20,6 +20,16 @@ export type PracticeDraft = {
   bookingUrl: string;
   sourceUrl: string;
   pagesFetched: string[];
+  findings: Finding[];
+};
+
+export type Finding = {
+  field: string;
+  label: string;
+  value: string;
+  snippet: string;
+  url: string;
+  confidence: number;
 };
 
 const SERVICES = [
@@ -110,6 +120,7 @@ const EMPTY: Omit<PracticeDraft, "sourceUrl" | "pagesFetched"> = {
   email: "",
   textPhone: "",
   bookingUrl: "",
+  findings: [],
 };
 
 export function extractPractice(html: string, pageUrl: string): PracticeDraft {
@@ -117,9 +128,10 @@ export function extractPractice(html: string, pageUrl: string): PracticeDraft {
     ...EMPTY,
     services: [],
     insurance: [],
-    sourceUrl: pageUrl,
-    pagesFetched: [pageUrl],
-  };
+  sourceUrl: pageUrl,
+  pagesFetched: [pageUrl],
+  findings: [],
+};
 
   const jsonLd = readJsonLd(html);
   const text = htmlToText(html);
@@ -141,6 +153,7 @@ export function extractPractice(html: string, pageUrl: string): PracticeDraft {
   draft.bookingNote = findSnippet(text, /\b(new patients?|appointments?|book online|request an appointment|call to schedule)\b/i);
   draft.about = findAbout(text);
 
+  draft.findings = buildFindings(draft, text);
   return trimDraft(draft);
 }
 
@@ -151,6 +164,7 @@ export function mergeDrafts(pages: PracticeDraft[]): PracticeDraft {
     services: [...first.services],
     insurance: [...first.insurance],
     pagesFetched: pages.flatMap((page) => page.pagesFetched),
+    findings: pages.flatMap((page) => page.findings || []),
   };
   for (const page of rest) {
     for (const key of ["name", "phone", "address", "hours", "directions", "bookingNote", "about", "email", "textPhone", "bookingUrl"] as const) {
@@ -478,6 +492,33 @@ function trimDraft(draft: PracticeDraft): PracticeDraft {
     bookingNote: draft.bookingNote.slice(0, 280),
     about: draft.about.slice(0, 320),
   };
+}
+
+function buildFindings(draft: PracticeDraft, text: string): Finding[] {
+  const rows: { field: string; label: string; value: string; confidence: number }[] = [
+    { field: "name", label: "Practice name", value: draft.name, confidence: 0.8 },
+    { field: "phone", label: "Phone", value: draft.phone, confidence: draft.phone ? 0.9 : 0 },
+    { field: "address", label: "Address", value: draft.address, confidence: 0.75 },
+    { field: "hours", label: "Hours", value: draft.hours, confidence: 0.7 },
+    { field: "email", label: "Email", value: draft.email, confidence: 0.9 },
+    { field: "textPhone", label: "Text number", value: draft.textPhone, confidence: 0.9 },
+    { field: "bookingUrl", label: "Booking link", value: draft.bookingUrl, confidence: 0.85 },
+  ];
+  return rows.filter((row) => row.value.trim()).map((row) => ({
+    field: row.field,
+    label: row.label,
+    value: row.value.slice(0, 240),
+    snippet: snippetFor(text, row.value),
+    url: draft.sourceUrl,
+    confidence: row.confidence,
+  }));
+}
+
+function snippetFor(text: string, value: string): string {
+  const needle = value.split("\n")[0].slice(0, 40).trim();
+  const index = needle ? text.toLowerCase().indexOf(needle.toLowerCase()) : -1;
+  if (index < 0) return needle;
+  return text.slice(Math.max(0, index - 30), index + needle.length + 50).replace(/\s+/g, " ").trim();
 }
 
 function unique(items: string[]): string[] {
