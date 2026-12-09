@@ -1,4 +1,5 @@
 import { isAdviceRequest, isEmergency } from "./guard.js";
+import { dayStatusLabel, weekFromHoursText, type HourDay } from "./practice-hours.js";
 
 export type QaPair = { question: string; answer: string };
 
@@ -14,6 +15,19 @@ export type Knowledge = {
   about?: string | null;
   emergency?: string | null;
   qa?: QaPair[];
+  profile?: {
+    newPatients?: { accepting?: string; bring?: string; firstVisit?: string };
+    ages?: { seeKids?: string; minAge?: string };
+    insurance?: { stance?: string; medicaid?: string };
+    payment?: { financing?: string; membership?: string };
+    booking?: { method?: string; url?: string; cancelWindow?: string; cancelNote?: string };
+    emergency?: { sameDay?: string; instructions?: string };
+    providers?: { name?: string; credentials?: string };
+    languages?: { spoken?: string };
+    location?: { parking?: string; accessibility?: string };
+    services?: { sedation?: string };
+    contact?: { textPhone?: string; email?: string };
+  } | null;
 };
 
 export type BotAnswer = {
@@ -21,6 +35,11 @@ export type BotAnswer = {
   redactUser: boolean;
   showLead: boolean;
 };
+
+const SAFETY =
+  "If you have trouble breathing or swallowing, swelling spreading toward your eye or neck, or bleeding that won't stop, call 911 or go to the nearest emergency room. This chat can't give dental advice.";
+
+const DENTAL_EMERGENCY = /\b(dental emergency|knocked[- ]out|broken tooth|chipped tooth|cracked tooth|swollen face|lost crown|lost filling|\bemergency\b)/i;
 
 const CALL = (phone: string) =>
   phone && !/pending/i.test(phone) ? phone : "the office";
@@ -130,9 +149,122 @@ export function answerFromKnowledge(raw: Knowledge, message: string): BotAnswer 
   }
 
   const lower = text.toLowerCase();
+  const profile = raw.profile || {};
+  const week = weekFromHoursText(knowledge.hours);
+  const reply = (body: string, showLead = false, redactUser = false): BotAnswer =>
+    safe({ text: body, redactUser, showLead });
+
+  if (DENTAL_EMERGENCY.test(text)) {
+    const policy = profile.emergency?.instructions || knowledge.emergency || `${office} can talk with you about an urgent dental problem.`;
+    return reply(`${policy} Call ${phone}. ${SAFETY}`, true, true);
+  }
+
+  if (/\b(bring|what do i need)\b/i.test(text)) {
+    const bring = profile.newPatients?.bring;
+    return bring ? reply(`${office} asks you to bring ${bring}.`) : reply(missing("a what-to-bring list"), true);
+  }
+
+  if (/\b(cancel|reschedule|move my)\b/i.test(text)) {
+    const note = [profile.booking?.cancelWindow, profile.booking?.cancelNote].filter(Boolean).join(". ");
+    return note
+      ? reply(`${office}'s cancellation notice is ${note}. Call ${phone} to change a visit.`)
+      : reply(`Call ${office} at ${phone} to cancel or reschedule. I can't change a visit from this chat.`, true);
+  }
+
+  if (/\b(membership|savings plan)\b/i.test(text)) {
+    return profile.payment?.membership
+      ? reply(`${office}'s membership plan: ${profile.payment.membership}.`)
+      : reply(missing("a membership plan"), true);
+  }
+
+  if (/\b(financing|carecredit|payment plan|monthly payments)\b/i.test(text)) {
+    return profile.payment?.financing
+      ? reply(`${office} lists this financing: ${profile.payment.financing}. Call ${phone} for details.`)
+      : reply(missing("financing options"), true);
+  }
+
+  if (/\b(sedation|nitrous|laughing gas|nervous)\b/i.test(text)) {
+    return profile.services?.sedation
+      ? reply(`${office} offers ${profile.services.sedation}. Call ${phone} to ask about it. This isn't dental advice.`)
+      : reply(missing("sedation options"), true);
+  }
+
+  if (/\b(kids|children|child|pediatric|how young)\b/i.test(text)) {
+    if (profile.ages?.seeKids) {
+      const age = profile.ages.minAge ? ` The youngest age listed is ${profile.ages.minAge}.` : "";
+      return reply(`${office} ${profile.ages.seeKids === "No" ? "does not list children's visits" : "sees children"}.${age}`);
+    }
+    return reply(missing("whether this office sees children"), true);
+  }
+
+  if (/\b(new patient|accepting new)\b/i.test(text)) {
+    return profile.newPatients?.accepting
+      ? reply(`${office} says new patients: ${profile.newPatients.accepting}. ${profile.newPatients.firstVisit || ""}`.trim())
+      : reply(missing("whether new patients are being accepted"), true);
+  }
+
+  if (/\b(who is the dentist|which dentist|doctor|dr\.)\b/i.test(text)) {
+    return profile.providers?.name
+      ? reply(`The dentist on file is ${profile.providers.name}${profile.providers.credentials ? `, ${profile.providers.credentials}` : ""}.`)
+      : reply(missing("the dentist's name"), true);
+  }
+
+  if (/\b(spanish|language|speak)\b/i.test(text)) {
+    return profile.languages?.spoken
+      ? reply(`${office} lists these languages: ${profile.languages.spoken}.`)
+      : reply(missing("languages spoken"), true);
+  }
+
+  if (/\b(text|sms)\b/i.test(text)) {
+    return profile.contact?.textPhone
+      ? reply(`You can text ${office} at ${profile.contact.textPhone}.`)
+      : reply(`I don't have a text number on file. Please call ${phone}.`, true);
+  }
+
+  if (/\b(email)\b/i.test(text)) {
+    return profile.contact?.email
+      ? reply(`The office email on file is ${profile.contact.email}.`)
+      : reply(`I don't have a public email on file. Please call ${phone}.`, true);
+  }
+
+  if (/\b(parking)\b/i.test(text)) {
+    return profile.location?.parking
+      ? reply(`Parking: ${profile.location.parking}.`)
+      : reply(missing("parking details"), true);
+  }
+
+  if (/\b(wheelchair|accessible|ada)\b/i.test(text)) {
+    return profile.location?.accessibility
+      ? reply(`Accessibility: ${profile.location.accessibility}.`)
+      : reply(missing("accessibility details"), true);
+  }
+
+  if (/\b(saturday|sunday|weekend)\b/i.test(text)) {
+    const saturday = dayAnswer(week, 5, "Saturday");
+    const sunday = dayAnswer(week, 6, "Sunday");
+    if (/\bsaturday\b/i.test(text) && saturday) return reply(saturday);
+    if (/\bsunday\b/i.test(text) && sunday) return reply(sunday);
+    if (saturday || sunday) return reply([saturday, sunday].filter(Boolean).join(" "));
+  }
+
+  if (/\b(open now|right now|still open)\b/i.test(text)) {
+    const openNow = openNowAnswer(week, office);
+    if (openNow) return reply(openNow);
+  }
+
+  if (/\bmedicaid\b/i.test(text)) {
+    if (profile.insurance?.medicaid) {
+      return reply(`Medicaid: ${profile.insurance.medicaid}. Coverage still depends on the exact plan, so call ${phone} to confirm.`);
+    }
+  }
+
+  if (/\b(price|cost|how much|fee)\b/i.test(text)) {
+    return reply(`I don't quote fees. Costs depend on the visit, so please call ${office} at ${phone}.`);
+  }
+
   const parts: string[] = [];
 
-  if (/\b(hours|open|closing|close|when are you|what time)\b/i.test(text)) {
+  if (/\b(hours|open|closing|close|when are you|what time)\b/i.test(text) && !/\b(saturday|sunday|weekend|open now)\b/i.test(text)) {
     if (blank(knowledge.hours)) needsCallback = true;
     parts.push(blank(knowledge.hours) ? missing(`${office}'s hours`) : `${office} is open ${knowledge.hours}.`);
   }
@@ -219,6 +351,38 @@ export function answerFromKnowledge(raw: Knowledge, message: string): BotAnswer 
     redactUser: false,
     showLead: true,
   });
+}
+
+function dayAnswer(week: HourDay[], index: number, label: string): string {
+  const status = dayStatusLabel(week, index);
+  if (!status) return "";
+  if (status === "Closed") return `${label} is closed.`;
+  if (status === "By appointment") return `${label} is by appointment.`;
+  return `${label} hours are ${status}.`;
+}
+
+function openNowAnswer(week: HourDay[], office: string): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Chicago",
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
+  const weekday = (parts.find((part) => part.type === "weekday")?.value || "").slice(0, 3);
+  const index = { Sun: 6, Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5 }[weekday];
+  if (index === undefined) return "";
+  const row = week[index];
+  if (!row || row.status === "unset") return "";
+  const label = dayStatusLabel(week, index);
+  if (row.status !== "open") return `${office} is ${label.toLowerCase()} right now.`;
+  const nowMinutes = Number(parts.find((part) => part.type === "hour")?.value || 0) * 60 + Number(parts.find((part) => part.type === "minute")?.value || 0);
+  const [openHour, openMinute] = row.open.split(":").map(Number);
+  const [closeHour, closeMinute] = row.close.split(":").map(Number);
+  if (nowMinutes >= openHour * 60 + openMinute && nowMinutes < closeHour * 60 + closeMinute) {
+    return `Yes. ${office} is open until ${label.split("–")[1]?.trim() || label}.`;
+  }
+  return `${office} is closed right now. Today's hours are ${label}.`;
 }
 
 function unique(parts: string[]): string[] {

@@ -71,6 +71,7 @@ function asKnowledge(row: Record<string, unknown>): Knowledge {
     bookingNote: row.bookingNote ? String(row.bookingNote) : "",
     about: row.about ? String(row.about) : "",
     emergency: row.emergency ? String(row.emergency) : "",
+    profile: row.profile && typeof row.profile === "object" ? row.profile as Knowledge["profile"] : null,
     qa: Array.isArray(row.qa)
       ? row.qa
           .map((item) => {
