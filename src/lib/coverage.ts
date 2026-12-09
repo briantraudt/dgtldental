@@ -1,5 +1,7 @@
 import type { OfficeProfile } from "./office-profile";
 
+export const WIZARD_STEPS = ["Website", "Basics", "Location", "Patients", "Insurance", "Booking", "Chat", "Review"] as const;
+
 export type CoverageInput = {
   name: string;
   phone: string;
@@ -62,4 +64,76 @@ export function coverageItems(input: CoverageInput): CoverageItem[] {
 export function coverageScore(input: CoverageInput): { ready: number; total: number } {
   const items = coverageItems(input);
   return { ready: items.filter((item) => item.ready).length, total: items.length };
+}
+
+type Placement = { id: string; step: number | null; fieldId: string };
+
+const PLACEMENTS: Placement[] = [
+  { id: "greeting", step: 1, fieldId: "practice-name" },
+  { id: "phone", step: 1, fieldId: "phone" },
+  { id: "about", step: 1, fieldId: "short-about-text" },
+  { id: "address", step: 2, fieldId: "address" },
+  { id: "directions", step: 2, fieldId: "directions" },
+  { id: "parking", step: 2, fieldId: "parking" },
+  { id: "accessibility", step: 2, fieldId: "accessibility" },
+  { id: "hours", step: 2, fieldId: "weekly-hours" },
+  { id: "open_day", step: 2, fieldId: "weekly-hours" },
+  { id: "open_now", step: 2, fieldId: "weekly-hours" },
+  { id: "holiday", step: 2, fieldId: "holiday-closures" },
+  { id: "services", step: 3, fieldId: "services-separated-by-commas" },
+  { id: "service_named", step: 3, fieldId: "service-checklist" },
+  { id: "new_patients", step: 3, fieldId: "accepting-new-patients" },
+  { id: "first_visit", step: 3, fieldId: "first-visit" },
+  { id: "bring", step: 3, fieldId: "what-to-bring" },
+  { id: "kids", step: 3, fieldId: "do-you-treat-children" },
+  { id: "insurance", step: 4, fieldId: "insurance-accepted-separated-by-commas" },
+  { id: "insurance_stance", step: 4, fieldId: "insurance-stance" },
+  { id: "medicaid", step: 4, fieldId: "medicaid" },
+  { id: "financing", step: 4, fieldId: "financing" },
+  { id: "membership", step: 4, fieldId: "membership-plan" },
+  { id: "payment", step: 4, fieldId: "payment-methods" },
+  { id: "booking", step: 5, fieldId: "how-patients-should-book" },
+  { id: "cancel", step: 5, fieldId: "cancellation-notice" },
+  { id: "emergency", step: 5, fieldId: "what-to-tell-an-urgent-caller" },
+  { id: "sedation", step: 6, fieldId: "sedation-or-comfort-options" },
+  { id: "provider", step: 6, fieldId: "dentist-name" },
+  { id: "provider_bio", step: 6, fieldId: "dentist-bio" },
+  { id: "languages", step: 6, fieldId: "languages-spoken" },
+  { id: "text", step: 6, fieldId: "text-number" },
+  { id: "email", step: 6, fieldId: "public-email" },
+  { id: "price", step: null, fieldId: "" },
+  { id: "safety", step: null, fieldId: "" },
+  { id: "advice", step: null, fieldId: "" },
+];
+
+export type CoverageLink = CoverageItem & { step: number | null; stepLabel: string; fieldId: string };
+
+export function coverageFieldHref(step: number, fieldId: string): string {
+  return `/onboarding?step=${step}&focus=${encodeURIComponent(fieldId)}`;
+}
+
+export function coverageLinks(input: CoverageInput): CoverageLink[] {
+  const readyById = new Map(coverageItems(input).map((item) => [item.id, item]));
+  return PLACEMENTS.map((place) => {
+    const item = readyById.get(place.id);
+    const stepLabel = place.step == null ? "Always answered" : WIZARD_STEPS[place.step];
+    return {
+      id: place.id,
+      label: item?.label || place.id,
+      ready: Boolean(item?.ready),
+      step: place.step,
+      stepLabel,
+      fieldId: place.fieldId,
+    };
+  });
+}
+
+export function coverageGroups(input: CoverageInput): { label: string; step: number | null; items: CoverageLink[] }[] {
+  const groups: { label: string; step: number | null; items: CoverageLink[] }[] = [];
+  for (const link of coverageLinks(input)) {
+    const current = groups[groups.length - 1];
+    if (!current || current.label !== link.stepLabel) groups.push({ label: link.stepLabel, step: link.step, items: [link] });
+    else current.items.push(link);
+  }
+  return groups;
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,13 +9,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { api } from "@/lib/api";
 import { HoursGrid } from "@/components/HoursGrid";
 import { OfficeSections } from "@/components/OfficeSections";
-import { issueFor, issueSummary, officeIssues } from "@/lib/office-fields";
+import { fieldSlug, issueFor, issueSummary, officeIssues } from "@/lib/office-fields";
 import { hoursTextFromWeek, weekFromHoursText, type HourDay } from "../../server/practice-hours.ts";
 import { CoverageMeter } from "@/components/CoverageMeter";
 import { ServiceChecklist } from "@/components/ServiceChecklist";
+import { WIZARD_STEPS } from "@/lib/coverage";
 import { emptyProfile, profileFromUnknown, type OfficeProfile } from "@/lib/office-profile";
-
-const STEPS = ["Website", "Basics", "Location", "Patients", "Insurance", "Booking", "Chat", "Review"];
 import { practiceDb } from "@/lib/practice-db";
 
 type Draft = {
@@ -50,6 +49,9 @@ function shown(value: string | null | undefined): string {
 
 export default function Onboarding() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const requestedStep = wizardStep(searchParams.get("step"));
+  const focusId = searchParams.get("focus") || "";
   const [clinicId, setClinicId] = useState("");
   const [status, setStatus] = useState("");
   const [url, setUrl] = useState("");
@@ -168,7 +170,7 @@ export default function Onboarding() {
         loadedProfile.emergency.instructions = shown(clinic.emergency_instructions);
       }
       setProfile(loadedProfile);
-      setStep(Math.min(Math.max(loadedProfile.setupStep || 0, 0), STEPS.length - 1));
+      setStep(Math.min(Math.max(loadedProfile.setupStep || 0, 0), WIZARD_STEPS.length - 1));
       setWeek(weekFromHoursText(shown(clinic.office_hours)));
       setHydrated(true);
     });
@@ -309,8 +311,25 @@ export default function Onboarding() {
     setDiffs((current) => current.filter((item) => item.field !== diff.field));
   }
 
+  useEffect(() => {
+    if (!hydrated || requestedStep == null) return;
+    setStep(requestedStep);
+  }, [hydrated, requestedStep]);
+
+  useEffect(() => {
+    if (!hydrated || !focusId) return;
+    if (requestedStep != null && step !== requestedStep) return;
+    const node = document.getElementById(focusId);
+    if (!node) return;
+    document.querySelectorAll(".coverage-focus").forEach((item) => item.classList.remove("coverage-focus"));
+    node.classList.add("coverage-focus");
+    node.scrollIntoView({ block: "center" });
+    const control = node.matches("input, textarea, select, button") ? node : node.querySelector("input, textarea, select, button");
+    if (control instanceof HTMLElement) control.focus({ preventScroll: true });
+  }, [hydrated, step, focusId, requestedStep]);
+
   function moveStep(next: number) {
-    const bounded = Math.min(Math.max(next, 0), STEPS.length - 1);
+    const bounded = Math.min(Math.max(next, 0), WIZARD_STEPS.length - 1);
     setStep(bounded);
     setProfile((current) => ({ ...current, setupStep: bounded }));
     setDirty(true);
@@ -347,7 +366,7 @@ export default function Onboarding() {
         <CoverageMeter input={{ ...draft, profile }} />
       </div>
       <div className="mt-4 flex flex-wrap gap-2 text-sm">
-        {STEPS.map((label, index) => (
+        {WIZARD_STEPS.map((label, index) => (
           <button key={label} type="button" onClick={() => moveStep(index)} className={step === index ? "font-medium text-foreground" : "text-muted-foreground"}>
             {index + 1}. {label}
           </button>
@@ -409,6 +428,7 @@ export default function Onboarding() {
         <div className={step === 2 ? "space-y-4" : "hidden"}>
         <Text label="Address" required error={issueFor(issues, "address")} hint={found.address} value={draft.address} placeholder="Street, city, and ZIP" onChange={(address) => changeDraft({ ...draft, address })} />
         <Area label="Directions" value={draft.directions} placeholder="How patients find the office" onChange={(directions) => changeDraft({ ...draft, directions })} />
+        <OfficeSections profile={profile} part="location" onChange={(next) => { setProfile(next); setDirty(true); setSaved(false); }} />
         <HolidayEditor holidays={profile.holidays} onChange={(holidays) => { setProfile({ ...profile, holidays }); setDirty(true); setSaved(false); }} />
         </div>
         <div className={step === 3 ? "space-y-4" : "hidden"}>
@@ -441,11 +461,12 @@ export default function Onboarding() {
         <div className="max-w-xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <p className={`text-sm ${error ? "text-destructive" : "text-muted-foreground"}`} role="status">
             {error || (saved ? "Saved" : dirty ? "Saving…" : "Review the details, then save.")}
+            {saved && !dirty && !error && <> <Link to="/dashboard" className="font-medium text-primary">Back to dashboard</Link></>}
           </p>
           <div className="flex items-center gap-2">
             <Button type="button" variant="outline" onClick={() => moveStep(step - 1)} disabled={busy || step === 0}>Back</Button>
             <Button type="button" variant="outline" onClick={saveDraft} disabled={busy || !clinicId}>Save draft</Button>
-            {step < STEPS.length - 1 ? (
+            {step < WIZARD_STEPS.length - 1 ? (
               <Button type="button" onClick={() => moveStep(step + 1)} disabled={busy || !clinicId}>Next</Button>
             ) : (
               <Button type="submit" form="office-form" disabled={busy || !clinicId || issues.length > 0}>{busy ? "Saving…" : "Save and continue"}</Button>
@@ -457,9 +478,16 @@ export default function Onboarding() {
   );
 }
 
+function wizardStep(value: string | null): number | null {
+  if (value == null || value === "") return null;
+  const index = Number(value);
+  if (!Number.isInteger(index) || index < 0 || index >= WIZARD_STEPS.length) return null;
+  return index;
+}
+
 function HolidayEditor({ holidays, onChange }: { holidays: OfficeProfile["holidays"]; onChange: (next: OfficeProfile["holidays"]) => void }) {
   return (
-    <div className="space-y-2">
+    <div id="holiday-closures" className="space-y-2">
       <p className="text-sm font-medium">Holiday closures and special hours</p>
       {holidays.map((holiday, index) => (
         <div key={`${holiday.start}-${index}`} className="grid gap-2 sm:grid-cols-4">
@@ -479,7 +507,7 @@ function splitList(value: string): string[] {
 }
 
 function Text({ label, value, placeholder, onChange, required = false, error = "", hint = false }: FieldProps) {
-  const id = label.toLowerCase().replace(/[^a-z]+/g, "-");
+  const id = fieldSlug(label);
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}{required && <span className="text-destructive"> *</span>}</Label>
@@ -491,7 +519,7 @@ function Text({ label, value, placeholder, onChange, required = false, error = "
 }
 
 function Area({ label, value, placeholder, onChange, required = false, error = "", hint = false }: FieldProps) {
-  const id = label.toLowerCase().replace(/[^a-z]+/g, "-");
+  const id = fieldSlug(label);
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}{required && <span className="text-destructive"> *</span>}</Label>

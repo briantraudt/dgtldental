@@ -8,7 +8,7 @@ export function HoursGrid({ week, onChange }: { week: HourDay[]; onChange: (week
   }
 
   return (
-    <div className="space-y-2">
+    <div id="weekly-hours" className="space-y-2">
       <p className="text-sm font-medium">Hours <span className="text-destructive">*</span></p>
       {week.map((row, index) => (
         <div key={row.day} className="grid grid-cols-1 gap-2 sm:grid-cols-[8rem_10rem_1fr] sm:items-center">

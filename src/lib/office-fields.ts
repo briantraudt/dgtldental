@@ -1,3 +1,7 @@
+export function fieldSlug(label: string): string {
+  return label.toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
 export type OfficeField = "name" | "phone" | "address" | "hours" | "services";
 
 export type OfficeIssue = { field: OfficeField; message: string };
