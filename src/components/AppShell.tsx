@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import toothIcon from "@/assets/tooth-icon.png";
+import { AccountLinks } from "@/components/AccountLinks";
 
 export function AppShell({ children, wide = false }: { children: React.ReactNode; wide?: boolean }) {
   const width = wide ? "max-w-5xl" : "max-w-xl";
@@ -13,8 +14,7 @@ export function AppShell({ children, wide = false }: { children: React.ReactNode
           </Link>
           <nav className="flex items-center gap-4 text-sm">
             <Link to="/ask" className="text-muted-foreground hover:text-foreground">Dental Q&A</Link>
-            <Link to="/signup" className="text-primary font-medium">Free trial</Link>
-            <Link to="/dashboard" className="text-muted-foreground hover:text-foreground">Dashboard</Link>
+            <AccountLinks />
           </nav>
         </div>
       </header>

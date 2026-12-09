@@ -39,8 +39,8 @@ export default function Onboarding() {
   const [status, setStatus] = useState("");
   const [url, setUrl] = useState("");
   const [draft, setDraft] = useState<Draft>(empty);
-  const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -103,7 +103,7 @@ export default function Onboarding() {
         name: result.draft.name || current.name,
         phone: result.draft.phone || current.phone,
       }));
-      setReady(true);
+      setSaved(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not read that site.");
     } finally {
@@ -134,10 +134,11 @@ export default function Onboarding() {
       .eq("clinic_id", clinicId);
     setBusy(false);
     if (updateError) {
-      setError(updateError.message);
+      setSaved(false);
+      setError(updateError.message || "Could not save. Try again.");
       return;
     }
-    navigate("/dashboard");
+    setSaved(true);
   }
 
   const active = status === "trialing" || status === "active";
@@ -166,21 +167,29 @@ export default function Onboarding() {
       <p className="mt-2 text-xs text-muted-foreground">
         No website yet? Try the sample office: <a className="text-primary" href="/sample-practice.html" target="_blank" rel="noreferrer">{window.location.origin}/sample-practice.html</a>
       </p>
-      {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
-      {ready && (
-        <form onSubmit={save} className="mt-8 space-y-4">
-          <Text label="Practice name" value={draft.name} onChange={(name) => setDraft({ ...draft, name })} />
-          <Text label="Phone" value={draft.phone} onChange={(phone) => setDraft({ ...draft, phone })} />
-          <Text label="Address" value={draft.address} onChange={(address) => setDraft({ ...draft, address })} />
-          <Area label="Hours" value={draft.hours} onChange={(hours) => setDraft({ ...draft, hours })} />
-          <Area label="Services, separated by commas" value={draft.services.join(", ")} onChange={(value) => setDraft({ ...draft, services: splitList(value) })} />
-          <Area label="Insurance accepted, separated by commas" value={draft.insurance.join(", ")} onChange={(value) => setDraft({ ...draft, insurance: splitList(value) })} />
-          <Area label="Directions" value={draft.directions} onChange={(directions) => setDraft({ ...draft, directions })} />
-          <Area label="How patients should book" value={draft.bookingNote} onChange={(bookingNote) => setDraft({ ...draft, bookingNote })} />
-          <Area label="Short about text" value={draft.about} onChange={(about) => setDraft({ ...draft, about })} />
-          <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save and open dashboard"}</Button>
-        </form>
-      )}
+      {error && <p className="mt-3 text-sm text-destructive" role="alert">{error}</p>}
+      <form id="office-form" onSubmit={save} className="mt-8 space-y-4 pb-28">
+        <Text label="Practice name" value={draft.name} onChange={(name) => { setSaved(false); setDraft({ ...draft, name }); }} />
+        <Text label="Phone" value={draft.phone} onChange={(phone) => { setSaved(false); setDraft({ ...draft, phone }); }} />
+        <Text label="Address" value={draft.address} onChange={(address) => { setSaved(false); setDraft({ ...draft, address }); }} />
+        <Area label="Hours" value={draft.hours} onChange={(hours) => { setSaved(false); setDraft({ ...draft, hours }); }} />
+        <Area label="Services, separated by commas" value={draft.services.join(", ")} onChange={(value) => { setSaved(false); setDraft({ ...draft, services: splitList(value) }); }} />
+        <Area label="Insurance accepted, separated by commas" value={draft.insurance.join(", ")} onChange={(value) => { setSaved(false); setDraft({ ...draft, insurance: splitList(value) }); }} />
+        <Area label="Directions" value={draft.directions} onChange={(directions) => { setSaved(false); setDraft({ ...draft, directions }); }} />
+        <Area label="How patients should book" value={draft.bookingNote} onChange={(bookingNote) => { setSaved(false); setDraft({ ...draft, bookingNote }); }} />
+        <Area label="Short about text" value={draft.about} onChange={(about) => { setSaved(false); setDraft({ ...draft, about }); }} />
+      </form>
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur">
+        <div className="max-w-xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+          <p className={`text-sm ${error ? "text-destructive" : "text-muted-foreground"}`} role="status">
+            {error || (saved ? "Saved" : "Review the details, then save.")}
+          </p>
+          <div className="flex items-center gap-3">
+            {saved && <Link to="/dashboard" className="text-sm text-primary">Dashboard</Link>}
+            <Button type="submit" form="office-form" disabled={busy || !clinicId}>{busy ? "Saving…" : "Save"}</Button>
+          </div>
+        </div>
+      </div>
     </AppShell>
   );
 }
@@ -194,7 +203,7 @@ function Text({ label, value, onChange }: { label: string; value: string; onChan
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} required value={value} onChange={(event) => onChange(event.target.value)} />
+      <Input id={id} required={label === "Practice name"} value={value} onChange={(event) => onChange(event.target.value)} />
     </div>
   );
 }

@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { lookup } from "node:dns/promises";
 import net from "node:net";
+import { combineHours, hoursFromSchemaNode } from "./practice-hours.js";
+import { choosePracticeName } from "./practice-name.js";
 
 export type PracticeDraft = {
   name: string;
@@ -113,19 +115,14 @@ export function extractPractice(html: string, pageUrl: string): PracticeDraft {
   };
 
   const jsonLd = readJsonLd(html);
-  if (jsonLd.name) draft.name = jsonLd.name;
+  const text = htmlToText(html);
+  draft.name = choosePracticeName(html, pageUrl, jsonLd.name || "");
   if (jsonLd.phone) draft.phone = jsonLd.phone;
   if (jsonLd.address) draft.address = jsonLd.address;
-  if (jsonLd.hours) draft.hours = jsonLd.hours;
-
-  const text = htmlToText(html);
-  if (!draft.name) draft.name = readTitle(html);
+  draft.hours = combineHours(jsonLd.hours || "", text);
 
   if (!draft.phone) draft.phone = findPhone(text);
   if (!draft.address) draft.address = findAddress(text);
-  const textHours = findHours(text);
-  if (textHours && /\b(a\.?m\.?|p\.?m\.?)\b/i.test(textHours)) draft.hours = textHours;
-  else if (!draft.hours) draft.hours = textHours;
 
   draft.services = findServices(text);
   draft.insurance = findInsurance(text);
@@ -335,7 +332,7 @@ function readJsonLd(html: string): Partial<PracticeDraft> {
         if (!found.name && typeof node.name === "string") found.name = clean(node.name);
         if (!found.phone && typeof node.telephone === "string") found.phone = findPhone(node.telephone) || clean(node.telephone);
         if (!found.address && node.address) found.address = formatAddress(node.address);
-        if (!found.hours) found.hours = formatHours(node);
+        if (!found.hours) found.hours = hoursFromSchemaNode(node as Record<string, unknown>);
       }
     } catch {
       // Ignore broken JSON-LD.
@@ -354,38 +351,6 @@ function formatAddress(address: unknown): string {
     .join(", ");
 }
 
-function formatHours(node: Record<string, unknown>): string {
-  if (typeof node.openingHours === "string") return humanizeOpeningHours(node.openingHours);
-  if (Array.isArray(node.openingHours)) {
-    return node.openingHours.map((item) => humanizeOpeningHours(String(item))).filter(Boolean).join("; ");
-  }
-  if (Array.isArray(node.openingHoursSpecification)) {
-    return node.openingHoursSpecification
-      .map((spec) => {
-        if (!spec || typeof spec !== "object") return "";
-        const item = spec as Record<string, string>;
-        const day = Array.isArray(item.dayOfWeek) ? item.dayOfWeek.join(", ") : String(item.dayOfWeek || "");
-        const dayName = day.replace("https://schema.org/", "").replace("http://schema.org/", "");
-        if (!item.opens || !item.closes) return dayName;
-        return `${dayName} ${item.opens}–${item.closes}`;
-      })
-      .filter(Boolean)
-      .join("; ");
-  }
-  return "";
-}
-
-function humanizeOpeningHours(value: string): string {
-  return value
-    .replace(/\bMo\b/g, "Monday")
-    .replace(/\bTu\b/g, "Tuesday")
-    .replace(/\bWe\b/g, "Wednesday")
-    .replace(/\bTh\b/g, "Thursday")
-    .replace(/\bFr\b/g, "Friday")
-    .replace(/\bSa\b/g, "Saturday")
-    .replace(/\bSu\b/g, "Sunday");
-}
-
 function htmlToText(html: string): string {
   return decode(
     html
@@ -399,11 +364,6 @@ function htmlToText(html: string): string {
     .replace(/\n{3,}/g, "\n\n")
     .replace(/[ \t]{2,}/g, " ")
     .trim();
-}
-
-function readTitle(html: string): string {
-  const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "";
-  return clean(decode(title)).split("|")[0].split("–")[0].split("-")[0].trim();
 }
 
 function findPhone(text: string): string {
@@ -427,21 +387,6 @@ function findAddress(text: string): string {
     /\d{1,6}\s+[A-Za-z0-9.'\-\s]{2,40}\b(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr|Lane|Ln|Way|Parkway|Pkwy|Highway|Hwy)\b[^.\n]{0,60}?\b[A-Z]{2}\b\s+\d{5}(?:-\d{4})?/i,
   );
   return match ? clean(match[0]) : "";
-}
-
-function findHours(text: string): string {
-  const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
-  const hourLines = lines.filter((line) =>
-    /\b(mon|tue|wed|thu|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i.test(line) &&
-    /\b(\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)|closed|by appointment)\b/i.test(line),
-  );
-  if (hourLines.length >= 1) return hourLines.slice(0, 7).join("; ").slice(0, 400);
-
-  const index = lines.findIndex((line) => /\boffice hours\b|\bhours of operation\b|\bhours\b/i.test(line));
-  if (index >= 0) {
-    return lines.slice(index, index + 6).join(" ").slice(0, 400);
-  }
-  return "";
 }
 
 function findServices(text: string): string[] {
@@ -472,7 +417,7 @@ function trimDraft(draft: PracticeDraft): PracticeDraft {
     name: draft.name.slice(0, 120),
     phone: draft.phone.slice(0, 40),
     address: draft.address.slice(0, 200),
-    hours: draft.hours.slice(0, 400),
+    hours: draft.hours.slice(0, 500),
     directions: draft.directions.slice(0, 280),
     bookingNote: draft.bookingNote.slice(0, 280),
     about: draft.about.slice(0, 320),

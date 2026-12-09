@@ -86,7 +86,7 @@ test("extracts a practice website into editable fields", () => {
   assert.equal(draft.name, "Hill Country Family Dental");
   assert.equal(draft.phone, "(210) 555-0148");
   assert.match(draft.address, /418 Main Street/);
-  assert.match(draft.hours, /Monday/);
+  assert.match(draft.hours, /Mon–Thu: 8 AM–5 PM/);
   assert.ok(draft.services.includes("Crowns"));
   assert.ok(draft.insurance.includes("Delta Dental"));
   assert.match(draft.directions, /H-E-B/);
