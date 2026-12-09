@@ -12,6 +12,7 @@ import { OfficeSections } from "@/components/OfficeSections";
 import { issueFor, issueSummary, officeIssues } from "@/lib/office-fields";
 import { hoursTextFromWeek, weekFromHoursText, type HourDay } from "../../server/practice-hours.ts";
 import { CoverageMeter } from "@/components/CoverageMeter";
+import { ServiceChecklist } from "@/components/ServiceChecklist";
 import { emptyProfile, profileFromUnknown, type OfficeProfile } from "@/lib/office-profile";
 
 const STEPS = ["Website", "Basics", "Location", "Patients", "Insurance", "Booking", "Chat", "Review"];
@@ -411,6 +412,7 @@ export default function Onboarding() {
         </div>
         <div className={step === 3 ? "space-y-4" : "hidden"}>
         <Area label="Services, separated by commas" required error={issueFor(issues, "services")} hint={found.services} value={draft.services.join(", ")} placeholder="Cleanings, crowns, implants" onChange={(value) => changeDraft({ ...draft, services: splitList(value) })} />
+        <ServiceChecklist choices={profile.serviceChoices} onChange={(serviceChoices) => { setProfile({ ...profile, serviceChoices }); setDirty(true); setSaved(false); }} />
         <OfficeSections profile={profile} part="patients" onChange={(next) => { setProfile(next); setDirty(true); setSaved(false); }} />
         </div>
         <div className={step === 4 ? "space-y-4" : "hidden"}>

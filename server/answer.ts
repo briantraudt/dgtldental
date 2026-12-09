@@ -1,5 +1,6 @@
 import { isAdviceRequest, isEmergency } from "./guard.js";
 import { dayStatusLabel, weekFromHoursText, type HourDay } from "./practice-hours.js";
+import { SERVICE_CATALOG } from "../src/lib/service-catalog.js";
 
 export type QaPair = { question: string; answer: string };
 
@@ -26,6 +27,8 @@ export type Knowledge = {
     languages?: { spoken?: string };
     location?: { parking?: string; accessibility?: string };
     services?: { sedation?: string };
+    serviceChoices?: Record<string, string>;
+    holidays?: { label?: string; start?: string; end?: string; note?: string }[];
     contact?: { textPhone?: string; email?: string };
   } | null;
 };
@@ -262,6 +265,16 @@ export function answerFromKnowledge(raw: Knowledge, message: string): BotAnswer 
     return reply(`I don't quote fees. Costs depend on the visit, so please call ${office} at ${phone}.`);
   }
 
+  const holiday = holidayAnswer(text, profile.holidays || [], office, phone);
+  if (holiday) return reply(holiday);
+
+  const choice = serviceChoiceFrom(lower, profile.serviceChoices);
+  if (choice) {
+    if (choice.state === "offered") return reply(`Yes. ${office} offers ${choice.label}. Call ${phone} if you'd like to come in.`);
+    if (choice.state === "referred") return reply(`${office} refers ${choice.label} to a specialist. Call ${phone} and the office can point you the right way.`);
+    if (choice.state === "no") return reply(`${office} does not offer ${choice.label}. Call ${phone} if you need help finding care.`);
+  }
+
   const parts: string[] = [];
 
   if (/\b(hours|open|closing|close|when are you|what time)\b/i.test(text) && !/\b(saturday|sunday|weekend|open now)\b/i.test(text)) {
@@ -351,6 +364,28 @@ export function answerFromKnowledge(raw: Knowledge, message: string): BotAnswer 
     redactUser: false,
     showLead: true,
   });
+}
+
+function serviceChoiceFrom(lower: string, choices: Record<string, string> | undefined): { label: string; state: string } | null {
+  if (!choices) return null;
+  for (const item of SERVICE_CATALOG) {
+    if (item.test.test(lower) && choices[item.key]) return { label: item.label, state: choices[item.key] };
+  }
+  return null;
+}
+
+function holidayAnswer(text: string, holidays: { label?: string; start?: string; end?: string; note?: string }[], office: string, phone: string): string {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());
+  for (const holiday of holidays) {
+    if (!holiday.start) continue;
+    const end = holiday.end || holiday.start;
+    const named = holiday.label && text.toLowerCase().includes(holiday.label.toLowerCase());
+    const during = today >= holiday.start && today <= end;
+    if (named || (during && /\b(open|hours|today|holiday)\b/i.test(text))) {
+      return `${office} is closed for ${holiday.label || "a holiday"} from ${holiday.start} to ${end}. ${holiday.note || `Call ${phone} if you need help.`}`;
+    }
+  }
+  return "";
 }
 
 function dayAnswer(week: HourDay[], index: number, label: string): string {
