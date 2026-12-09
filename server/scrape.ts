@@ -15,6 +15,9 @@ export type PracticeDraft = {
   directions: string;
   bookingNote: string;
   about: string;
+  email: string;
+  textPhone: string;
+  bookingUrl: string;
   sourceUrl: string;
   pagesFetched: string[];
 };
@@ -104,6 +107,9 @@ const EMPTY: Omit<PracticeDraft, "sourceUrl" | "pagesFetched"> = {
   directions: "",
   bookingNote: "",
   about: "",
+  email: "",
+  textPhone: "",
+  bookingUrl: "",
 };
 
 export function extractPractice(html: string, pageUrl: string): PracticeDraft {
@@ -125,6 +131,10 @@ export function extractPractice(html: string, pageUrl: string): PracticeDraft {
   if (!draft.phone) draft.phone = findPhone(text);
   if (!draft.address) draft.address = findPostalAddress(html);
 
+  const links = extractContactLinks(html);
+  draft.email = links.email;
+  draft.textPhone = links.textPhone;
+  draft.bookingUrl = links.bookingUrl;
   draft.services = findServices(text);
   draft.insurance = findInsurance(text);
   draft.directions = findSnippet(text, /\b(directions|parking|located|suite|floor)\b/i);
@@ -143,7 +153,7 @@ export function mergeDrafts(pages: PracticeDraft[]): PracticeDraft {
     pagesFetched: pages.flatMap((page) => page.pagesFetched),
   };
   for (const page of rest) {
-    for (const key of ["name", "phone", "address", "hours", "directions", "bookingNote", "about"] as const) {
+    for (const key of ["name", "phone", "address", "hours", "directions", "bookingNote", "about", "email", "textPhone", "bookingUrl"] as const) {
       if (!merged[key] && page[key]) merged[key] = page[key];
     }
     merged.services = unique([...merged.services, ...page.services]);
@@ -161,16 +171,17 @@ export async function scrapePractice(rawUrl: string): Promise<PracticeDraft> {
   const first = extractPractice(firstHtml, firstUrl.toString());
 
   const extras: PracticeDraft[] = [first];
-  if (!first.address || !first.hours || !first.phone || first.services.length === 0) {
-    const linked = contactPageUrl(firstHtml, firstUrl);
-    const next = linked && linked.href !== firstUrl.href ? linked : null;
-    if (next) {
-      try {
-        const html = await fetchHtml(next);
-        extras.push(extractPractice(html, next.toString()));
-      } catch {
-        // A missing contact page is normal.
-      }
+  const deadline = Date.now() + 15_000;
+  const seen = new Set<string>([firstUrl.href]);
+  for (const next of crawlTargets(firstHtml, firstUrl)) {
+    if (extras.length >= 5 || Date.now() > deadline) break;
+    if (seen.has(next.href)) continue;
+    seen.add(next.href);
+    try {
+      const html = await fetchHtml(next);
+      extras.push(extractPractice(html, next.toString()));
+    } catch {
+      // A missing page is normal.
     }
   }
   return mergeDrafts(extras);
@@ -387,8 +398,61 @@ function findServices(text: string): string[] {
   );
 }
 
+const AMBIGUOUS_INSURERS = new Set(["Guardian", "Principal", "Spirit", "Renaissance"]);
+
 function findInsurance(text: string): string[] {
-  return INSURERS.filter((name) => new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(text));
+  return INSURERS.filter((name) => insuranceMentionIsAccepted(text, name));
+}
+
+function insuranceMentionIsAccepted(text: string, name: string): boolean {
+  const pattern = new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "ig");
+  for (const match of text.matchAll(pattern)) {
+    const index = match.index ?? 0;
+    const before = text.slice(Math.max(0, index - 70), index);
+    const around = text.slice(Math.max(0, index - 80), index + name.length + 80);
+    if (/\b(not|no longer|don't|do not|cannot|can't|unable|isn't|out[- ]of[- ]network|non-participating)\b/i.test(before)) {
+      continue;
+    }
+    if (AMBIGUOUS_INSURERS.has(name)) {
+      const typed = text.slice(index, index + name.length);
+      if (typed !== name) continue;
+      if (!/\b(dental|insurance|plan|ppo|benefits|accepted)\b/i.test(around)) continue;
+    }
+    return true;
+  }
+  return false;
+}
+
+function extractContactLinks(html: string): { email: string; textPhone: string; bookingUrl: string } {
+  const mailto = html.match(/mailto:([^"'?\s>]+)/i);
+  const sms = html.match(/sms:\+?(\d{10,11})/i);
+  const booking = html.match(/https?:\/\/[^"'>\s]*(?:revenuewell|nexhealth|zocdoc|localmed|solutionreach|weavehelp|modento)[^"'>\s]*/i);
+  return {
+    email: mailto ? decodeURIComponent(mailto[1]) : "",
+    textPhone: sms ? formatPhone(sms[1]) : "",
+    bookingUrl: booking ? booking[0] : "",
+  };
+}
+
+function crawlTargets(html: string, base: URL): URL[] {
+  const found: URL[] = [];
+  const contact = contactPageUrl(html, base);
+  if (contact) found.push(contact);
+  const links = [...html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>/gi)];
+  const ranked = [/insurance|plans|payment|financing/i, /new-patient|first-visit|patient-info/i, /team|about|doctor|our-practice/i, /services|treatment/i];
+  for (const pattern of ranked) {
+    for (const link of links) {
+      let url: URL;
+      try {
+        url = new URL(link[1], base);
+      } catch {
+        continue;
+      }
+      if (url.host !== base.host || (url.protocol !== "http:" && url.protocol !== "https:")) continue;
+      if (pattern.test(`${url.pathname} ${link[0]}`)) found.push(url);
+    }
+  }
+  return found.slice(0, 4);
 }
 
 function findSnippet(text: string, pattern: RegExp): string {
