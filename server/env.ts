@@ -8,6 +8,7 @@ export type Env = {
   resendFrom: string;
   checkoutMode: string;
   allowLiveStripe: string;
+  cronSecret: string;
 };
 
 function clean(value: string | undefined): string {
@@ -25,6 +26,7 @@ export function readEnv(source: Record<string, string | undefined> = process.env
     resendFrom: source.RESEND_FROM || "DGTL Dental <noreply@goodbusinesshq.com>",
     checkoutMode: clean(source.CHECKOUT_MODE),
     allowLiveStripe: clean(source.STRIPE_ALLOW_LIVE),
+    cronSecret: clean(source.CRON_SECRET),
   };
 }
 

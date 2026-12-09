@@ -10,7 +10,7 @@ function escapeHtml(value: string): string {
 
 export async function sendSetupReminder(
   env: Env,
-  input: { to: string; practiceName: string; missing: string[] },
+  input: { to: string; practiceName: string; missing: string[]; clinicId?: string; token?: string },
 ): Promise<{ ok: boolean; error?: string }> {
   if (!env.resendApiKey) return { ok: false, error: "RESEND_API_KEY is not set" };
   const items = input.missing.length ? input.missing.map((item) => `<li>${escapeHtml(item)}</li>`).join("") : "<li>You're ready to review the chat.</li>";
@@ -21,7 +21,7 @@ export async function sendSetupReminder(
       from: env.resendFrom,
       to: [input.to],
       subject: `Finish setting up ${input.practiceName}`,
-      html: `<div style="font-family: sans-serif; color: #243056;"><p>Your chat still needs:</p><ul>${items}</ul><p>Open the dashboard to save a draft or go live. Your trial details were not changed.</p></div>`,
+      html: `<div style="font-family: sans-serif; color: #243056;"><p>Your chat still needs:</p><ul>${items}</ul><p>Open the dashboard to save a draft or go live. Your saved office details were not changed.</p>${input.clinicId && input.token ? `<p><a href="https://www.dgtldental.com/unsubscribe?clinic=${encodeURIComponent(input.clinicId)}&token=${encodeURIComponent(input.token)}">Unsubscribe from setup reminders</a></p>` : ""}</div>`,
     }),
   });
   if (!response.ok) return { ok: false, error: await response.text() };

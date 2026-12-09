@@ -412,6 +412,37 @@ export async function handleWidgetLead(env: Env, req: RequestContext): Promise<A
   return { status: 200, body: { ok: true, email: emailed } };
 }
 
+export async function handleSetupNudges(env: Env, req: RequestContext): Promise<ApiResult> {
+  const provided = header(req.headers, "authorization").replace(/^Bearer\s+/i, "");
+  if (!env.cronSecret || provided !== env.cronSecret) return fail(401, "Unauthorized.");
+  const rows = (await rpc(env, "clinics_for_setup_nudges", { p_secret: env.billingSecret })) as {
+    clinicId: string; name: string; email: string; token: string; sent: number; lastSent: string | null;
+  }[];
+  let sentCount = 0;
+  for (const row of rows || []) {
+    if (row.sent >= 3) continue;
+    if (row.lastSent && Date.now() - new Date(row.lastSent).getTime() < 20 * 60 * 60 * 1000) continue;
+    const sent = await sendSetupReminder(env, {
+      to: row.email,
+      practiceName: row.name,
+      missing: ["Finish the required office details so the chat can go live."],
+      clinicId: row.clinicId,
+      token: row.token,
+    });
+    if (!sent.ok) continue;
+    await rpc(env, "record_setup_nudge", { p_secret: env.billingSecret, p_clinic_id: row.clinicId, p_kind: `reminder-${row.sent + 1}` });
+    sentCount += 1;
+  }
+  return { status: 200, body: { sent: sentCount } };
+}
+
+export async function handleUnsubscribeNudges(env: Env, req: RequestContext): Promise<ApiResult> {
+  const clinicId = String(req.body.clinicId || "");
+  const token = String(req.body.token || "");
+  await rpc(env, "unsubscribe_setup_nudges", { p_clinic_id: clinicId, p_token: token });
+  return { status: 200, body: { ok: true } };
+}
+
 export async function handleSetupReminder(env: Env, req: RequestContext): Promise<ApiResult> {
   const session = await requireUser(env, header(req.headers, "authorization"));
   if (!session) return fail(401, "Please log in again.");

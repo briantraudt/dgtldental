@@ -1,5 +1,5 @@
 import { readEnv } from "./env.js";
-import { corsHeaders, handleAsk, handleCheckout, handleConfirm, handleInstallCheck, handlePortal, handlePreviewChat, handleScrape, handleSetupReminder, handleWebhook, handleWidgetChat, handleWidgetHeader, handleWidgetLead, type RequestContext } from "./handlers.js";
+import { corsHeaders, handleAsk, handleCheckout, handleConfirm, handleInstallCheck, handlePortal, handlePreviewChat, handleScrape, handleSetupNudges, handleSetupReminder, handleUnsubscribeNudges, handleWebhook, handleWidgetChat, handleWidgetHeader, handleWidgetLead, type RequestContext } from "./handlers.js";
 
 type NodeRequest = {
   method?: string;
@@ -55,6 +55,27 @@ export function jsonRoute(handler: (env: ReturnType<typeof readEnv>, req: Reques
   };
 }
 
+export function cronRoute() {
+  return async function route(req: NodeRequest, res: NodeResponse) {
+    if (req.method !== "GET" && req.method !== "POST") {
+      res.statusCode = 405;
+      res.end(JSON.stringify({ error: "Use GET." }));
+      return;
+    }
+    try {
+      const result = await handleSetupNudges(readEnv(), { method: req.method, body: {}, headers: req.headers });
+      res.statusCode = result.status;
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify(result.body));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Reminder run failed.";
+      res.statusCode = 500;
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ error: message }));
+    }
+  };
+}
+
 export function webhookRoute() {
   return async function route(req: NodeRequest, res: NodeResponse) {
     applyCors(res);
@@ -95,5 +116,7 @@ export const routes = {
   "/api/widget/preview-chat": jsonRoute(handlePreviewChat),
   "/api/widget/install-check": jsonRoute(handleInstallCheck),
   "/api/setup-reminder": jsonRoute(handleSetupReminder),
+  "/api/nudges/unsubscribe": jsonRoute(handleUnsubscribeNudges),
+  "/api/cron/setup-reminders": cronRoute(),
   "/api/ask": jsonRoute(handleAsk),
 };
