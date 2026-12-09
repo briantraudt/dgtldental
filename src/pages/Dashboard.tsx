@@ -9,8 +9,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { api } from "@/lib/api";
 import { HoursGrid } from "@/components/HoursGrid";
+import { OfficeSections } from "@/components/OfficeSections";
 import { issueFor, issueSummary, officeIssues } from "@/lib/office-fields";
 import { hoursTextFromWeek, weekFromHoursText, type HourDay } from "../../server/practice-hours.ts";
+import { emptyProfile, profileFromUnknown, type OfficeProfile } from "@/lib/office-profile";
 import { practiceDb } from "@/lib/practice-db";
 
 type Clinic = {
@@ -32,6 +34,7 @@ type Clinic = {
   billing_alert: string | null;
   onboarding_complete: boolean;
   setup?: { live?: boolean; grandfathered?: boolean } | null;
+  profile?: unknown;
   stripe_customer_id: string | null;
 };
 
@@ -52,6 +55,7 @@ export default function Dashboard() {
   const [version, setVersion] = useState(0);
   const [tab, setTab] = useState("leads");
   const [week, setWeek] = useState<HourDay[]>(() => weekFromHoursText(""));
+  const [profile, setProfile] = useState<OfficeProfile>(() => emptyProfile());
   const [form, setForm] = useState({
     name: "",
     phone: "",
@@ -111,6 +115,9 @@ export default function Dashboard() {
       emergency: shown(clinicRow.emergency_instructions),
     });
     setWeek(weekFromHoursText(shown(clinicRow.office_hours)));
+    const loadedProfile = profileFromUnknown(clinicRow.profile);
+    if (!loadedProfile.emergency.instructions) loadedProfile.emergency.instructions = shown(clinicRow.emergency_instructions);
+    setProfile(loadedProfile);
     setLeads((leadRes.data || []) as Lead[]);
     setMessages((messageRes.data || []) as Message[]);
     setUsage(Number((usageRes.data as { message_count?: number } | null)?.message_count || 0));
@@ -201,8 +208,13 @@ export default function Dashboard() {
       about: clean(form.about),
       emergency_instructions: clean(form.emergency),
       website_url: clean(form.website),
+      profile,
       updated_at: new Date().toISOString(),
     };
+    if (profile.emergency.instructions.trim()) update.emergency_instructions = profile.emergency.instructions.trim();
+    if (!form.booking.trim() && (profile.booking.method || profile.booking.url || profile.booking.cancelNote)) {
+      update.booking_note = [profile.booking.method, profile.booking.url, profile.booking.cancelNote].filter(Boolean).join(". ");
+    }
     if (!live && issues.length > 0) update.onboarding_complete = false;
     const { error: updateError } = await practiceDb().from("clinics").update(update).eq("clinic_id", clinic.clinic_id);
     if (updateError) {
@@ -353,6 +365,7 @@ export default function Dashboard() {
             <Area name="directions" label="Directions" value={form.directions} onChange={(directions) => setForm({ ...form, directions })} placeholder="How patients find the office" />
             <Area name="booking" label="How to book or ask for a call" value={form.booking} onChange={(booking) => setForm({ ...form, booking })} placeholder="Call the office to schedule" />
             <Area name="about" label="About" value={form.about} onChange={(about) => setForm({ ...form, about })} placeholder="A short description of the practice" />
+            <OfficeSections profile={profile} onChange={setProfile} />
             <Area name="emergency" label="What to say in an urgent case" value={form.emergency} onChange={(emergency) => setForm({ ...form, emergency })} placeholder="Call 911 for a medical emergency, or call the office" />
           </form>
           <form onSubmit={addQa} className="mt-8 space-y-3 border-t border-border pt-6">
