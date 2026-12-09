@@ -409,6 +409,7 @@ export default function Onboarding() {
         <div className={step === 2 ? "space-y-4" : "hidden"}>
         <Text label="Address" required error={issueFor(issues, "address")} hint={found.address} value={draft.address} placeholder="Street, city, and ZIP" onChange={(address) => changeDraft({ ...draft, address })} />
         <Area label="Directions" value={draft.directions} placeholder="How patients find the office" onChange={(directions) => changeDraft({ ...draft, directions })} />
+        <HolidayEditor holidays={profile.holidays} onChange={(holidays) => { setProfile({ ...profile, holidays }); setDirty(true); setSaved(false); }} />
         </div>
         <div className={step === 3 ? "space-y-4" : "hidden"}>
         <Area label="Services, separated by commas" required error={issueFor(issues, "services")} hint={found.services} value={draft.services.join(", ")} placeholder="Cleanings, crowns, implants" onChange={(value) => changeDraft({ ...draft, services: splitList(value) })} />
@@ -453,6 +454,23 @@ export default function Onboarding() {
         </div>
       </div>
     </AppShell>
+  );
+}
+
+function HolidayEditor({ holidays, onChange }: { holidays: OfficeProfile["holidays"]; onChange: (next: OfficeProfile["holidays"]) => void }) {
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-medium">Holiday closures and special hours</p>
+      {holidays.map((holiday, index) => (
+        <div key={`${holiday.start}-${index}`} className="grid gap-2 sm:grid-cols-4">
+          <Input aria-label="Holiday name" value={holiday.label} placeholder="Christmas" onChange={(event) => onChange(holidays.map((item, itemIndex) => itemIndex === index ? { ...item, label: event.target.value } : item))} />
+          <Input aria-label="Starts" type="date" value={holiday.start} onChange={(event) => onChange(holidays.map((item, itemIndex) => itemIndex === index ? { ...item, start: event.target.value } : item))} />
+          <Input aria-label="Ends" type="date" value={holiday.end} onChange={(event) => onChange(holidays.map((item, itemIndex) => itemIndex === index ? { ...item, end: event.target.value } : item))} />
+          <Input aria-label="Note" value={holiday.note} placeholder="Closed" onChange={(event) => onChange(holidays.map((item, itemIndex) => itemIndex === index ? { ...item, note: event.target.value } : item))} />
+        </div>
+      ))}
+      <Button type="button" variant="outline" onClick={() => onChange([...holidays, { label: "", start: "", end: "", note: "Closed" }])}>Add a closure</Button>
+    </div>
   );
 }
 

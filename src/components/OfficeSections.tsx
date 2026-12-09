@@ -51,6 +51,8 @@ export function OfficeSections({
       {show("people") && <Section title="Providers, languages, and the office">
         <Field label="Dentist name" value={profile.providers.name} onChange={(name) => set("providers", { name })} />
         <Field label="Credentials" value={profile.providers.credentials} onChange={(credentials) => set("providers", { credentials })} />
+        <Area label="Dentist bio" value={profile.providers.bio} onChange={(bio) => set("providers", { bio })} />
+        <Field label="Photo URL" value={profile.providers.photoUrl} onChange={(photoUrl) => set("providers", { photoUrl })} />
         <Field label="Languages spoken" value={profile.languages.spoken} onChange={(spoken) => set("languages", { spoken })} />
         <Field label="Text number" value={profile.contact.textPhone} onChange={(textPhone) => set("contact", { textPhone })} />
         <Field label="Public email" value={profile.contact.email} onChange={(email) => set("contact", { email })} />
