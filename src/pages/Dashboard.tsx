@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { api } from "@/lib/api";
+import { CoverageMeter } from "@/components/CoverageMeter";
 import { HoursGrid } from "@/components/HoursGrid";
 import { OfficeSections } from "@/components/OfficeSections";
 import { issueFor, issueSummary, officeIssues } from "@/lib/office-fields";
@@ -351,6 +352,20 @@ export default function Dashboard() {
         <p className="mt-4 text-sm">Your knowledge base is still a placeholder. <Link className="text-primary" to="/onboarding">Finish setup</Link>.</p>
       )}
 
+      <div className="mt-6">
+        <CoverageMeter input={{
+          name: form.name,
+          phone: form.phone,
+          address: form.address,
+          hours: form.hours,
+          services: form.services.split(",").map((item) => item.trim()).filter(Boolean),
+          insurance: form.insurance.split(",").map((item) => item.trim()).filter(Boolean),
+          directions: form.directions,
+          bookingNote: form.booking,
+          about: form.about,
+          profile,
+        }} />
+      </div>
       <div className="mt-6 grid gap-3 sm:grid-cols-3">
         <Stat label="Subscription" value={clinic.subscription_status || "incomplete"} detail={clinic.trial_ends_at ? `Trial ends ${new Date(clinic.trial_ends_at).toLocaleDateString()}` : "$99/month after trial"} />
         <Stat label="Messages this month" value={String(usage)} detail="Counted when the widget replies" />

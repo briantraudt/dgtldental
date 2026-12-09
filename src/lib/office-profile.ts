@@ -5,13 +5,17 @@ export type OfficeProfile = {
   payment: { methods: string; financing: string; membership: string };
   booking: { method: string; url: string; cancelWindow: string; cancelNote: string };
   emergency: { sameDay: string; instructions: string };
-  providers: { name: string; credentials: string };
+  providers: { name: string; credentials: string; bio: string; photoUrl: string };
   languages: { spoken: string };
   contact: { textPhone: string; email: string };
   widget: { allowedDomains: string };
   leads: { emails: string };
   location: { parking: string; accessibility: string };
   services: { sedation: string };
+  holidays: { label: string; start: string; end: string; note: string }[];
+  serviceChoices: Record<string, "offered" | "referred" | "no" | "">;
+  setupStep: number;
+  nudges: { unsubscribed: boolean };
 };
 
 export const emptyProfile = (): OfficeProfile => ({
@@ -21,13 +25,17 @@ export const emptyProfile = (): OfficeProfile => ({
   payment: { methods: "", financing: "", membership: "" },
   booking: { method: "", url: "", cancelWindow: "", cancelNote: "" },
   emergency: { sameDay: "", instructions: "" },
-  providers: { name: "", credentials: "" },
+  providers: { name: "", credentials: "", bio: "", photoUrl: "" },
   languages: { spoken: "" },
   contact: { textPhone: "", email: "" },
   widget: { allowedDomains: "" },
   leads: { emails: "" },
   location: { parking: "", accessibility: "" },
   services: { sedation: "" },
+  holidays: [],
+  serviceChoices: {},
+  setupStep: 0,
+  nudges: { unsubscribed: false },
 });
 
 export function profileFromUnknown(value: unknown): OfficeProfile {
@@ -48,5 +56,9 @@ export function profileFromUnknown(value: unknown): OfficeProfile {
     leads: { ...base.leads, ...(source.leads || {}) },
     location: { ...base.location, ...(source.location || {}) },
     services: { ...base.services, ...(source.services || {}) },
+    holidays: Array.isArray(source.holidays) ? source.holidays : [],
+    serviceChoices: { ...base.serviceChoices, ...(source.serviceChoices || {}) },
+    setupStep: typeof source.setupStep === "number" ? source.setupStep : 0,
+    nudges: { ...base.nudges, ...(source.nudges || {}) },
   };
 }
