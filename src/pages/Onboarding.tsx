@@ -11,7 +11,10 @@ import { HoursGrid } from "@/components/HoursGrid";
 import { OfficeSections } from "@/components/OfficeSections";
 import { issueFor, issueSummary, officeIssues } from "@/lib/office-fields";
 import { hoursTextFromWeek, weekFromHoursText, type HourDay } from "../../server/practice-hours.ts";
+import { CoverageMeter } from "@/components/CoverageMeter";
 import { emptyProfile, profileFromUnknown, type OfficeProfile } from "@/lib/office-profile";
+
+const STEPS = ["Website", "Basics", "Location", "Patients", "Insurance", "Booking", "Chat", "Review"];
 import { practiceDb } from "@/lib/practice-db";
 
 type Draft = {
@@ -162,6 +165,7 @@ export default function Onboarding() {
         loadedProfile.emergency.instructions = shown(clinic.emergency_instructions);
       }
       setProfile(loadedProfile);
+      setStep(Math.min(Math.max(loadedProfile.setupStep || 0, 0), STEPS.length - 1));
       setWeek(weekFromHoursText(shown(clinic.office_hours)));
       setHydrated(true);
     });
@@ -296,6 +300,14 @@ export default function Onboarding() {
   const active = status === "trialing" || status === "active";
   const issues = officeIssues(draft);
 
+  function moveStep(next: number) {
+    const bounded = Math.min(Math.max(next, 0), STEPS.length - 1);
+    setStep(bounded);
+    setProfile((current) => ({ ...current, setupStep: bounded }));
+    setDirty(true);
+    setSaved(false);
+  }
+
   async function saveDraft() {
     setBusy(true);
     setError("");
@@ -322,9 +334,12 @@ export default function Onboarding() {
           Checkout isn't finished yet, so the chat widget stays off. <Link to="/dashboard" className="text-primary">Return to the dashboard</Link> to start the trial.
         </p>
       )}
-      <div className="mt-6 flex gap-4 text-sm">
-        {["Website", "Office", "Hours"].map((label, index) => (
-          <button key={label} type="button" onClick={() => setStep(index)} className={step === index ? "font-medium text-foreground" : "text-muted-foreground"}>
+      <div className="mt-4">
+        <CoverageMeter input={{ ...draft, profile }} />
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2 text-sm">
+        {STEPS.map((label, index) => (
+          <button key={label} type="button" onClick={() => moveStep(index)} className={step === index ? "font-medium text-foreground" : "text-muted-foreground"}>
             {index + 1}. {label}
           </button>
         ))}
@@ -356,13 +371,30 @@ export default function Onboarding() {
         <div className={step === 1 ? "space-y-4" : "hidden"}>
         <Text label="Practice name" required error={issueFor(issues, "name")} hint={found.name} value={draft.name} placeholder="Lakeside Dental" onChange={(name) => changeDraft({ ...draft, name })} />
         <Text label="Phone" required error={issueFor(issues, "phone")} hint={found.phone} value={draft.phone} placeholder="(737) 315-3818" onChange={(phone) => changeDraft({ ...draft, phone })} />
-        <Text label="Address" required error={issueFor(issues, "address")} hint={found.address} value={draft.address} placeholder="Street, city, and ZIP" onChange={(address) => changeDraft({ ...draft, address })} />
-        <Area label="Services, separated by commas" required error={issueFor(issues, "services")} hint={found.services} value={draft.services.join(", ")} placeholder="Cleanings, crowns, implants" onChange={(value) => changeDraft({ ...draft, services: splitList(value) })} />
-        <Area label="Insurance accepted, separated by commas" value={draft.insurance.join(", ")} placeholder="Delta Dental, Cigna" onChange={(value) => changeDraft({ ...draft, insurance: splitList(value) })} />
-        <Area label="Directions" value={draft.directions} placeholder="How patients find the office" onChange={(directions) => changeDraft({ ...draft, directions })} />
-        <Area label="How patients should book" value={draft.bookingNote} placeholder="Call the office to schedule" onChange={(bookingNote) => changeDraft({ ...draft, bookingNote })} />
         <Area label="Short about text" value={draft.about} placeholder="A short description of the practice" onChange={(about) => changeDraft({ ...draft, about })} />
-        <OfficeSections profile={profile} onChange={(next) => { setProfile(next); setDirty(true); setSaved(false); }} />
+        </div>
+        <div className={step === 2 ? "space-y-4" : "hidden"}>
+        <Text label="Address" required error={issueFor(issues, "address")} hint={found.address} value={draft.address} placeholder="Street, city, and ZIP" onChange={(address) => changeDraft({ ...draft, address })} />
+        <Area label="Directions" value={draft.directions} placeholder="How patients find the office" onChange={(directions) => changeDraft({ ...draft, directions })} />
+        </div>
+        <div className={step === 3 ? "space-y-4" : "hidden"}>
+        <Area label="Services, separated by commas" required error={issueFor(issues, "services")} hint={found.services} value={draft.services.join(", ")} placeholder="Cleanings, crowns, implants" onChange={(value) => changeDraft({ ...draft, services: splitList(value) })} />
+        <OfficeSections profile={profile} part="patients" onChange={(next) => { setProfile(next); setDirty(true); setSaved(false); }} />
+        </div>
+        <div className={step === 4 ? "space-y-4" : "hidden"}>
+        <Area label="Insurance accepted, separated by commas" value={draft.insurance.join(", ")} placeholder="Delta Dental, Cigna" onChange={(value) => changeDraft({ ...draft, insurance: splitList(value) })} />
+        <OfficeSections profile={profile} part="insurance" onChange={(next) => { setProfile(next); setDirty(true); setSaved(false); }} />
+        </div>
+        <div className={step === 5 ? "space-y-4" : "hidden"}>
+        <Area label="How patients should book" value={draft.bookingNote} placeholder="Call the office to schedule" onChange={(bookingNote) => changeDraft({ ...draft, bookingNote })} />
+        <OfficeSections profile={profile} part="booking" onChange={(next) => { setProfile(next); setDirty(true); setSaved(false); }} />
+        </div>
+        <div className={step === 6 ? "space-y-4" : "hidden"}>
+        <OfficeSections profile={profile} part="people" onChange={(next) => { setProfile(next); setDirty(true); setSaved(false); }} />
+        <OfficeSections profile={profile} part="leads" onChange={(next) => { setProfile(next); setDirty(true); setSaved(false); }} />
+        </div>
+        <div className={step === 7 ? "" : "hidden"}>
+          <p className="text-sm text-muted-foreground">Review the meter above. Save and continue turns the chat on once the required fields are filled.</p>
         </div>
         <div className={step === 2 ? "" : "hidden"}>
           <HoursGrid week={week} onChange={(nextWeek) => { setWeek(nextWeek); changeDraft({ ...draft, hours: hoursTextFromWeek(nextWeek) }); }} />
@@ -376,8 +408,13 @@ export default function Onboarding() {
             {error || (saved ? "Saved" : dirty ? "Saving…" : "Review the details, then save.")}
           </p>
           <div className="flex items-center gap-2">
+            <Button type="button" variant="outline" onClick={() => moveStep(step - 1)} disabled={busy || step === 0}>Back</Button>
             <Button type="button" variant="outline" onClick={saveDraft} disabled={busy || !clinicId}>Save draft</Button>
-            <Button type="submit" form="office-form" disabled={busy || !clinicId || issues.length > 0}>{busy ? "Saving…" : "Save and continue"}</Button>
+            {step < STEPS.length - 1 ? (
+              <Button type="button" onClick={() => moveStep(step + 1)} disabled={busy || !clinicId}>Next</Button>
+            ) : (
+              <Button type="submit" form="office-form" disabled={busy || !clinicId || issues.length > 0}>{busy ? "Saving…" : "Save and continue"}</Button>
+            )}
           </div>
         </div>
       </div>
