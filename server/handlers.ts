@@ -10,7 +10,8 @@ import {
   syncCustomerAlert,
   syncSubscription,
 } from "./billing.js";
-import { sendLeadEmail } from "./email.js";
+import { sendLeadEmail, sendSetupReminder } from "./email.js";
+import { officeIssues } from "../src/lib/office-fields.js";
 import { answerEducation } from "./education.js";
 import { fail, type ApiResult, type Env } from "./env.js";
 import { REDACTED_VISITOR_TEXT, redactLeadReason, redactVisitorText } from "./guard.js";
@@ -286,6 +287,61 @@ export async function handleScrape(env: Env, req: RequestContext): Promise<ApiRe
   }
 }
 
+export async function handlePreviewChat(env: Env, req: RequestContext): Promise<ApiResult> {
+  const session = await requireUser(env, header(req.headers, "authorization"));
+  if (!session) return fail(401, "Please log in again.");
+  const message = String(req.body.message || "").trim().slice(0, 500);
+  if (!message) return fail(400, "Type a question to preview.");
+  const { data, error } = await session.db.from("clinics").select("*").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (error || !data) return fail(404, "No practice found.");
+  const clinic = data as Record<string, unknown>;
+  const answer = answerFromKnowledge({
+    name: String(clinic.name || ""),
+    phone: String(clinic.phone || ""),
+    address: String(clinic.address || ""),
+    hours: String(clinic.office_hours || ""),
+    services: Array.isArray(clinic.services_offered) ? clinic.services_offered.map(String) : [],
+    insurance: Array.isArray(clinic.insurance_accepted) ? clinic.insurance_accepted.map(String) : [],
+    directions: String(clinic.directions || ""),
+    bookingNote: String(clinic.booking_note || ""),
+    about: String(clinic.about || ""),
+    emergency: String(clinic.emergency_instructions || ""),
+    profile: clinic.profile && typeof clinic.profile === "object" ? clinic.profile as Knowledge["profile"] : null,
+  }, message);
+  return { status: 200, body: { reply: answer.text, preview: true } };
+}
+
+export async function handleInstallCheck(env: Env, req: RequestContext): Promise<ApiResult> {
+  const session = await requireUser(env, header(req.headers, "authorization"));
+  if (!session) return fail(401, "Please log in again.");
+  const { data, error } = await session.db.from("clinics").select("clinic_id, website_url").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (error || !data) return fail(404, "No practice found.");
+  const clinic = data as { clinic_id: string; website_url: string | null };
+  if (!clinic.website_url) return fail(400, "Add your website first.");
+  try {
+    const page = await fetch(clinic.website_url, { signal: AbortSignal.timeout(8000) });
+    const html = (await page.text()).slice(0, 400_000);
+    const found = html.includes(clinic.clinic_id) && html.includes("widget.js");
+    return { status: 200, body: { installed: found } };
+  } catch {
+    return fail(400, "Could not read that website.");
+  }
+}
+
+function originAllowed(loaded: Record<string, unknown>, origin: string): boolean {
+  const profile = loaded.profile as { widget?: { allowedDomains?: string } } | null;
+  const raw = profile?.widget?.allowedDomains || "";
+  const allowed = raw.split(",").map((item) => item.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "")).filter(Boolean);
+  if (allowed.length === 0) return true;
+  let host = "";
+  try {
+    host = new URL(origin).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  return allowed.some((domain) => host === domain || host.endsWith(`.${domain}`));
+}
+
 export async function handleWidgetHeader(env: Env, req: RequestContext): Promise<ApiResult> {
   const clinicId = String(req.body.clinicId || "").slice(0, 80);
   if (!clinicId) return fail(400, "Missing clinic.");
@@ -305,6 +361,9 @@ export async function handleWidgetChat(env: Env, req: RequestContext): Promise<A
     p_clinic_id: clinicId,
   });
   if (!loaded) return fail(404, "This office's assistant is not active.");
+  if (!originAllowed(loaded as Record<string, unknown>, header(req.headers, "origin") || header(req.headers, "referer"))) {
+    return fail(403, "This chat is not allowed on this website.");
+  }
   const allowed = await allowRate(env, `chat:${clinicId}`, 40, 60);
   if (!allowed) return fail(429, "This chat is busy. Please call the office.");
 
@@ -345,7 +404,7 @@ export async function handleWidgetLead(env: Env, req: RequestContext): Promise<A
     p_contact: contact,
     p_reason: reason,
     p_session_id: sessionId,
-  })) as { id: string; notifyEmail: string; practiceName: string } | null;
+  })) as { id: string; notifyEmail: string; practiceName: string; extraEmails?: string } | null;
 
   if (!lead?.id) return fail(404, "This office's assistant is not active.");
 
@@ -353,26 +412,48 @@ export async function handleWidgetLead(env: Env, req: RequestContext): Promise<A
   return { status: 200, body: { ok: true, email: emailed } };
 }
 
+export async function handleSetupReminder(env: Env, req: RequestContext): Promise<ApiResult> {
+  const session = await requireUser(env, header(req.headers, "authorization"));
+  if (!session) return fail(401, "Please log in again.");
+  const { data, error } = await session.db.from("clinics").select("*").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (error || !data) return fail(404, "No practice found.");
+  const clinic = data as { name: string; email: string; phone: string; address: string; office_hours: string; services_offered: string[] | null };
+  const missing = officeIssues({
+    name: clinic.name,
+    phone: clinic.phone,
+    address: clinic.address,
+    hours: clinic.office_hours,
+    services: clinic.services_offered || [],
+  }).map((issue) => issue.message);
+  const sent = await sendSetupReminder(env, { to: clinic.email, practiceName: clinic.name, missing });
+  return { status: 200, body: { email: sent.ok ? "sent" : "failed" } };
+}
+
 async function deliverLeadEmail(
   env: Env,
-  lead: { id: string; notifyEmail: string; practiceName: string },
+  lead: { id: string; notifyEmail: string; practiceName: string; extraEmails?: string },
   visitor: { name: string; contact: string; reason: string },
 ): Promise<string> {
+  const recipients = [...new Set([lead.notifyEmail, ...(lead.extraEmails || "").split(",")].map((item) => item.trim()).filter(Boolean))];
   if (env.resendApiKey) {
-    const sent = await sendLeadEmail(env, {
-      to: lead.notifyEmail,
-      practiceName: lead.practiceName,
-      visitorName: visitor.name,
-      contact: visitor.contact,
-      reason: visitor.reason,
-    });
+    let failed = "";
+    for (const to of recipients) {
+      const sent = await sendLeadEmail(env, {
+        to,
+        practiceName: lead.practiceName,
+        visitorName: visitor.name,
+        contact: visitor.contact,
+        reason: visitor.reason,
+      });
+      if (!sent.ok) failed = sent.error || "failed";
+    }
     await rpc(env, "mark_lead_email", {
       p_secret: env.billingSecret,
       p_lead_id: lead.id,
-      p_status: sent.ok ? "sent" : "failed",
-      p_error: sent.error || "",
+      p_status: failed ? "failed" : "sent",
+      p_error: failed,
     });
-    return sent.ok ? "sent" : "failed";
+    return failed ? "failed" : "sent";
   }
 
   try {

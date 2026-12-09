@@ -56,6 +56,9 @@ export default function Dashboard() {
   const [tab, setTab] = useState("leads");
   const [week, setWeek] = useState<HourDay[]>(() => weekFromHoursText(""));
   const [profile, setProfile] = useState<OfficeProfile>(() => emptyProfile());
+  const [previewQuestion, setPreviewQuestion] = useState("Are you open on Saturday?");
+  const [previewReply, setPreviewReply] = useState("");
+  const [installNote, setInstallNote] = useState("");
   const [form, setForm] = useState({
     name: "",
     phone: "",
@@ -259,6 +262,48 @@ export default function Dashboard() {
     setVersion((value) => value + 1);
   }
 
+  async function previewChat() {
+    try {
+      const result = await api<{ reply: string }>("/api/widget/preview-chat", { message: previewQuestion });
+      setPreviewReply(result.reply);
+    } catch (err) {
+      setInstallNote(err instanceof Error ? err.message : "Preview failed.");
+    }
+  }
+
+  async function checkInstall() {
+    try {
+      const result = await api<{ installed: boolean }>("/api/widget/install-check", {});
+      setInstallNote(result.installed ? "The chat script was found on your website." : "The chat script was not found on your website yet.");
+    } catch (err) {
+      setInstallNote(err instanceof Error ? err.message : "Could not check the website.");
+    }
+  }
+
+  async function sendTestLead() {
+    if (!clinic) return;
+    try {
+      const result = await api<{ email: string }>("/api/widget/lead", {
+        clinicId: clinic.clinic_id,
+        name: "DGTL test",
+        contact: clinic.email,
+        reason: "Test request from the dashboard",
+      });
+      setInstallNote(result.email === "sent" ? "Test lead email sent." : `Test lead saved. Email: ${result.email}`);
+    } catch (err) {
+      setInstallNote(err instanceof Error ? err.message : "Could not send a test lead.");
+    }
+  }
+
+  async function sendReminder() {
+    try {
+      const result = await api<{ email: string }>("/api/setup-reminder", {});
+      setInstallNote(result.email === "sent" ? "Setup reminder emailed." : "Could not email the reminder.");
+    } catch (err) {
+      setInstallNote(err instanceof Error ? err.message : "Could not email the reminder.");
+    }
+  }
+
   async function logout() {
     await supabase.auth.signOut();
     navigate("/");
@@ -289,6 +334,9 @@ export default function Dashboard() {
       {tab !== "knowledge" && error && <p className="mt-4 text-sm text-destructive">{error}</p>}
       {tab !== "knowledge" && notice && <p className="mt-4 text-sm text-primary">{notice}</p>}
       {clinic.billing_alert && <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm">{clinic.billing_alert}</p>}
+      {leads.some((lead) => lead.email_status === "failed") && (
+        <p className="mt-4 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">A call-back email failed to send. Check the lead addresses and try Send a test lead.</p>
+      )}
       {clinic.setup?.grandfathered && knowledgeIssues.length > 0 && (
         <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
           Your chat is still on from before this update. Finish {knowledgeIssues.length} required {knowledgeIssues.length === 1 ? "item" : "items"} ({knowledgeIssues.map((issue) => issue.field).join(", ")}) so it answers from a complete office profile. Nothing already saved was removed.
@@ -392,6 +440,22 @@ export default function Dashboard() {
           <p className="text-sm">
             <Link className="text-primary" to={`/widget-test?clinic=${clinic.clinic_id}`}>Open a test page with the widget</Link>
           </p>
+          <div className="rounded-xl border border-border p-4 space-y-3">
+            <h2 className="text-lg font-medium">Preview and go-live checklist</h2>
+            {knowledgeIssues.length === 0 ? <p className="text-sm">Required fields are filled.</p> : <p className="text-sm text-destructive">{issueSummary(knowledgeIssues.length)}</p>}
+            <p className="text-sm">Consents, a test lead, and seeing the script on your site are still recommended before you rely on the chat.</p>
+            <div className="flex gap-2">
+              <Input value={previewQuestion} onChange={(event) => setPreviewQuestion(event.target.value)} placeholder="Are you open Saturday?" />
+              <Button type="button" variant="outline" onClick={previewChat}>Preview</Button>
+            </div>
+            {previewReply && <p className="text-sm">{previewReply}</p>}
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" onClick={checkInstall}>Check my website</Button>
+              <Button type="button" variant="outline" onClick={sendTestLead}>Send a test lead</Button>
+              <Button type="button" variant="outline" onClick={sendReminder}>Email me what's left</Button>
+            </div>
+            {installNote && <p className="text-sm">{installNote}</p>}
+          </div>
         </TabsContent>
 
         <TabsContent value="billing" className="mt-4 space-y-3">

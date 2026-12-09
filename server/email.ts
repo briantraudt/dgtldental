@@ -8,6 +8,26 @@ function escapeHtml(value: string): string {
     .replace(/"/g, "&quot;");
 }
 
+export async function sendSetupReminder(
+  env: Env,
+  input: { to: string; practiceName: string; missing: string[] },
+): Promise<{ ok: boolean; error?: string }> {
+  if (!env.resendApiKey) return { ok: false, error: "RESEND_API_KEY is not set" };
+  const items = input.missing.length ? input.missing.map((item) => `<li>${escapeHtml(item)}</li>`).join("") : "<li>You're ready to review the chat.</li>";
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${env.resendApiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from: env.resendFrom,
+      to: [input.to],
+      subject: `Finish setting up ${input.practiceName}`,
+      html: `<div style="font-family: sans-serif; color: #243056;"><p>Your chat still needs:</p><ul>${items}</ul><p>Open the dashboard to save a draft or go live. Your trial details were not changed.</p></div>`,
+    }),
+  });
+  if (!response.ok) return { ok: false, error: await response.text() };
+  return { ok: true };
+}
+
 export async function sendLeadEmail(
   env: Env,
   input: { to: string; practiceName: string; visitorName: string; contact: string; reason: string },

@@ -8,6 +8,8 @@ export type OfficeProfile = {
   providers: { name: string; credentials: string };
   languages: { spoken: string };
   contact: { textPhone: string; email: string };
+  widget: { allowedDomains: string };
+  leads: { emails: string };
   location: { parking: string; accessibility: string };
   services: { sedation: string };
 };
@@ -22,6 +24,8 @@ export const emptyProfile = (): OfficeProfile => ({
   providers: { name: "", credentials: "" },
   languages: { spoken: "" },
   contact: { textPhone: "", email: "" },
+  widget: { allowedDomains: "" },
+  leads: { emails: "" },
   location: { parking: "", accessibility: "" },
   services: { sedation: "" },
 });
@@ -40,6 +44,8 @@ export function profileFromUnknown(value: unknown): OfficeProfile {
     providers: { ...base.providers, ...(source.providers || {}) },
     languages: { ...base.languages, ...(source.languages || {}) },
     contact: { ...base.contact, ...(source.contact || {}) },
+    widget: { ...base.widget, ...(source.widget || {}) },
+    leads: { ...base.leads, ...(source.leads || {}) },
     location: { ...base.location, ...(source.location || {}) },
     services: { ...base.services, ...(source.services || {}) },
   };
