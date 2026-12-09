@@ -4,7 +4,7 @@ import test from "node:test";
 import { combineHours, dayStatusLabel, hoursTextFromWeek, weekFromHoursText } from "./practice-hours.js";
 import { isGenericPracticeName, nameFromHostname } from "./practice-name.js";
 import { contactPageUrl, findPostalAddress } from "./practice-address.js";
-import { extractPractice } from "./scrape.js";
+import { campaignHomes, extractPractice, robotsAllows } from "./scrape.js";
 
 const lakeside = readFileSync(new URL("./fixtures/lakeside.html", import.meta.url), "utf8");
 const lakesideMain = readFileSync(new URL("./fixtures/lakeside-main.html", import.meta.url), "utf8");
@@ -125,6 +125,14 @@ test("a text line, email, and booking link are read from the page", () => {
   assert.equal(draft.textPhone, "(512) 249-5555");
   assert.equal(draft.email, "smile@lakesidedentalaustin.com");
   assert.match(draft.bookingUrl, /revenuewell/);
+});
+
+test("a campaign subdomain points at the main site and robots.txt is honored", () => {
+  const homes = campaignHomes(new URL("https://lp.lakesidedentalaustin.com/"));
+  assert.equal(homes[0].hostname, "www.lakesidedentalaustin.com");
+  const robots = "User-agent: *\nDisallow: /private\n";
+  assert.equal(robotsAllows(robots, "/contact"), true);
+  assert.equal(robotsAllows(robots, "/private/info"), false);
 });
 
 test("duplicate hour sentences collapse", () => {
