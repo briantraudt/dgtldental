@@ -17,6 +17,7 @@ import Terms from "./pages/Terms";
 import WidgetTest from "./pages/WidgetTest";
 import BillingSuccess from "./pages/BillingSuccess";
 import ResetPassword from "./pages/ResetPassword";
+import Unsubscribe from "./pages/Unsubscribe";
 
 const queryClient = new QueryClient();
 
@@ -41,6 +42,7 @@ const App = () => (
           <Route path="/terms" element={<Terms />} />
           <Route path="/widget-test" element={<WidgetTest />} />
           <Route path="/billing/success" element={<BillingSuccess />} />
+          <Route path="/unsubscribe" element={<Unsubscribe />} />
           {/* Redirect any other routes to home */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
