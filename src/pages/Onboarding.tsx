@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,12 @@ const empty: Draft = {
   about: "",
 };
 
+function shown(value: string | null | undefined): string {
+  const text = (value || "").trim();
+  if (!text || /^pending\b/i.test(text)) return "";
+  return text;
+}
+
 export default function Onboarding() {
   const navigate = useNavigate();
   const [clinicId, setClinicId] = useState("");
@@ -41,7 +47,46 @@ export default function Onboarding() {
   const [draft, setDraft] = useState<Draft>(empty);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+  const draftRef = useRef(draft);
+  const urlRef = useRef(url);
+  const dirtyRef = useRef(dirty);
+  const clinicRef = useRef("");
+  const saveQueue = useRef<Promise<unknown>>(Promise.resolve());
+  draftRef.current = draft;
+  urlRef.current = url;
+  dirtyRef.current = dirty;
+  clinicRef.current = clinicId;
+
+  function persist(next: Draft, website: string): Promise<string | null> {
+    const job = saveQueue.current.then(async () => {
+      const id = clinicRef.current;
+      if (!id) return "Still loading your office.";
+      const { error: updateError } = await practiceDb()
+        .from("clinics")
+        .update({
+          name: next.name,
+          phone: next.phone,
+          address: next.address,
+          office_hours: next.hours,
+          services_offered: next.services,
+          insurance_accepted: next.insurance,
+          directions: next.directions,
+          booking_note: next.bookingNote,
+          about: next.about,
+          website_url: website,
+          onboarding_complete: true,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("clinic_id", id);
+      if (updateError) return updateError.message || "Could not save. Try again.";
+      return null;
+    });
+    saveQueue.current = job.then(() => undefined, () => undefined);
+    return job;
+  }
 
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data }) => {
@@ -76,20 +121,73 @@ export default function Onboarding() {
       }
       setClinicId(clinic.clinic_id);
       setStatus(clinic.subscription_status || "");
-      setUrl(clinic.website_url || "");
+      setUrl(shown(clinic.website_url));
       setDraft({
-        name: clinic.name || "",
-        phone: clinic.phone?.startsWith("Pending") ? "" : clinic.phone || "",
-        address: clinic.address?.startsWith("Pending") ? "" : clinic.address || "",
-        hours: clinic.office_hours?.startsWith("Pending") ? "" : clinic.office_hours || "",
-        services: clinic.services_offered || [],
-        insurance: clinic.insurance_accepted || [],
-        directions: clinic.directions || "",
-        bookingNote: clinic.booking_note || "",
-        about: clinic.about || "",
+        name: shown(clinic.name),
+        phone: shown(clinic.phone),
+        address: shown(clinic.address),
+        hours: shown(clinic.office_hours),
+        services: (clinic.services_offered || []).map((item) => shown(item)).filter(Boolean),
+        insurance: (clinic.insurance_accepted || []).map((item) => shown(item)).filter(Boolean),
+        directions: shown(clinic.directions),
+        bookingNote: shown(clinic.booking_note),
+        about: shown(clinic.about),
       });
+      setHydrated(true);
     });
   }, [navigate]);
+
+  useEffect(() => {
+    if (!hydrated || !dirty || !clinicId) return;
+    const timer = window.setTimeout(async () => {
+      const failure = await persist(draftRef.current, urlRef.current);
+      if (failure) {
+        setError(failure);
+        setSaved(false);
+        return;
+      }
+      setError("");
+      setSaved(true);
+      setDirty(false);
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [draft, url, dirty, hydrated, clinicId]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    const onClick = (event: MouseEvent) => {
+      if (!dirtyRef.current) return;
+      const anchor = (event.target as HTMLElement | null)?.closest("a");
+      if (!anchor || anchor.target === "_blank") return;
+      const href = anchor.getAttribute("href") || "";
+      if (!href.startsWith("/") || href.startsWith("//")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      void (async () => {
+        const failure = await persist(draftRef.current, urlRef.current);
+        if (failure && !window.confirm("These details could not be saved. Leave anyway?")) return;
+        dirtyRef.current = false;
+        window.removeEventListener("beforeunload", onBeforeUnload);
+        window.location.href = anchor.href;
+      })();
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, [dirty]);
+
+  function changeDraft(next: Draft) {
+    setDraft(next);
+    setDirty(true);
+    setSaved(false);
+  }
 
   async function scrape(event: React.FormEvent) {
     event.preventDefault();
@@ -97,13 +195,22 @@ export default function Onboarding() {
     setError("");
     try {
       const result = await api<{ draft: Draft }>("/api/onboarding/scrape", { url });
-      setDraft((current) => ({
-        ...current,
+      const next: Draft = {
+        ...draft,
         ...result.draft,
-        name: result.draft.name || current.name,
-        phone: result.draft.phone || current.phone,
-      }));
-      setSaved(false);
+        name: result.draft.name || draft.name,
+        phone: result.draft.phone || draft.phone,
+      };
+      setDraft(next);
+      const failure = await persist(next, url);
+      if (failure) {
+        setDirty(true);
+        setSaved(false);
+        setError(failure);
+        return;
+      }
+      setDirty(false);
+      setSaved(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not read that site.");
     } finally {
@@ -115,36 +222,23 @@ export default function Onboarding() {
     event.preventDefault();
     setBusy(true);
     setError("");
-    const { error: updateError } = await practiceDb()
-      .from("clinics")
-      .update({
-        name: draft.name,
-        phone: draft.phone,
-        address: draft.address,
-        office_hours: draft.hours,
-        services_offered: draft.services,
-        insurance_accepted: draft.insurance,
-        directions: draft.directions,
-        booking_note: draft.bookingNote,
-        about: draft.about,
-        website_url: url,
-        onboarding_complete: true,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("clinic_id", clinicId);
+    const failure = await persist(draft, url);
     setBusy(false);
-    if (updateError) {
+    if (failure) {
       setSaved(false);
-      setError(updateError.message || "Could not save. Try again.");
+      setDirty(true);
+      setError(failure);
       return;
     }
     setSaved(true);
+    setDirty(false);
+    navigate("/dashboard");
   }
 
   const active = status === "trialing" || status === "active";
 
   return (
-    <AppShell>
+    <AppShell reserveBottom>
       <h1 className="text-3xl font-light tracking-tight">Teach DGTL about your office</h1>
       <p className="mt-3 text-muted-foreground leading-relaxed">
         Paste your website. We'll read the public page and fill in hours, services, location, phone, and insurance. Correct anything that's wrong before patients see it.
@@ -160,34 +254,35 @@ export default function Onboarding() {
           required
           placeholder="https://your-office.com"
           value={url}
-          onChange={(event) => setUrl(event.target.value)}
+          onChange={(event) => {
+            setUrl(event.target.value);
+            setDirty(true);
+            setSaved(false);
+          }}
         />
-        <Button type="submit" disabled={busy}>Read site</Button>
+        <Button type="submit" disabled={busy || !clinicId}>Read site</Button>
       </form>
       <p className="mt-2 text-xs text-muted-foreground">
         No website yet? Try the sample office: <a className="text-primary" href="/sample-practice.html" target="_blank" rel="noreferrer">{window.location.origin}/sample-practice.html</a>
       </p>
       {error && <p className="mt-3 text-sm text-destructive" role="alert">{error}</p>}
-      <form id="office-form" onSubmit={save} className="mt-8 space-y-4 pb-28">
-        <Text label="Practice name" value={draft.name} onChange={(name) => { setSaved(false); setDraft({ ...draft, name }); }} />
-        <Text label="Phone" value={draft.phone} onChange={(phone) => { setSaved(false); setDraft({ ...draft, phone }); }} />
-        <Text label="Address" value={draft.address} onChange={(address) => { setSaved(false); setDraft({ ...draft, address }); }} />
-        <Area label="Hours" value={draft.hours} onChange={(hours) => { setSaved(false); setDraft({ ...draft, hours }); }} />
-        <Area label="Services, separated by commas" value={draft.services.join(", ")} onChange={(value) => { setSaved(false); setDraft({ ...draft, services: splitList(value) }); }} />
-        <Area label="Insurance accepted, separated by commas" value={draft.insurance.join(", ")} onChange={(value) => { setSaved(false); setDraft({ ...draft, insurance: splitList(value) }); }} />
-        <Area label="Directions" value={draft.directions} onChange={(directions) => { setSaved(false); setDraft({ ...draft, directions }); }} />
-        <Area label="How patients should book" value={draft.bookingNote} onChange={(bookingNote) => { setSaved(false); setDraft({ ...draft, bookingNote }); }} />
-        <Area label="Short about text" value={draft.about} onChange={(about) => { setSaved(false); setDraft({ ...draft, about }); }} />
+      <form id="office-form" onSubmit={save} className="mt-8 space-y-4">
+        <Text label="Practice name" value={draft.name} placeholder="Lakeside Dental" onChange={(name) => changeDraft({ ...draft, name })} />
+        <Text label="Phone" value={draft.phone} placeholder="(737) 315-3818" onChange={(phone) => changeDraft({ ...draft, phone })} />
+        <Text label="Address" value={draft.address} placeholder="Street, city, and ZIP" onChange={(address) => changeDraft({ ...draft, address })} />
+        <Area label="Hours" value={draft.hours} placeholder="Mon–Thu: 8 AM–5 PM" onChange={(hours) => changeDraft({ ...draft, hours })} />
+        <Area label="Services, separated by commas" value={draft.services.join(", ")} placeholder="Cleanings, crowns, implants" onChange={(value) => changeDraft({ ...draft, services: splitList(value) })} />
+        <Area label="Insurance accepted, separated by commas" value={draft.insurance.join(", ")} placeholder="Delta Dental, Cigna" onChange={(value) => changeDraft({ ...draft, insurance: splitList(value) })} />
+        <Area label="Directions" value={draft.directions} placeholder="How patients find the office" onChange={(directions) => changeDraft({ ...draft, directions })} />
+        <Area label="How patients should book" value={draft.bookingNote} placeholder="Call the office to schedule" onChange={(bookingNote) => changeDraft({ ...draft, bookingNote })} />
+        <Area label="Short about text" value={draft.about} placeholder="A short description of the practice" onChange={(about) => changeDraft({ ...draft, about })} />
       </form>
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur">
         <div className="max-w-xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <p className={`text-sm ${error ? "text-destructive" : "text-muted-foreground"}`} role="status">
-            {error || (saved ? "Saved" : "Review the details, then save.")}
+            {error || (saved ? "Saved" : dirty ? "Saving…" : "Review the details, then save.")}
           </p>
-          <div className="flex items-center gap-3">
-            {saved && <Link to="/dashboard" className="text-sm text-primary">Dashboard</Link>}
-            <Button type="submit" form="office-form" disabled={busy || !clinicId}>{busy ? "Saving…" : "Save"}</Button>
-          </div>
+          <Button type="submit" form="office-form" disabled={busy || !clinicId}>{busy ? "Saving…" : "Save and continue"}</Button>
         </div>
       </div>
     </AppShell>
@@ -198,22 +293,22 @@ function splitList(value: string): string[] {
   return value.split(",").map((item) => item.trim()).filter(Boolean);
 }
 
-function Text({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+function Text({ label, value, placeholder, onChange }: { label: string; value: string; placeholder: string; onChange: (value: string) => void }) {
   const id = label.toLowerCase().replace(/[^a-z]+/g, "-");
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} required={label === "Practice name"} value={value} onChange={(event) => onChange(event.target.value)} />
+      <Input id={id} required={label === "Practice name"} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
     </div>
   );
 }
 
-function Area({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+function Area({ label, value, placeholder, onChange }: { label: string; value: string; placeholder: string; onChange: (value: string) => void }) {
   const id = label.toLowerCase().replace(/[^a-z]+/g, "-");
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <Textarea id={id} value={value} onChange={(event) => onChange(event.target.value)} />
+      <Textarea id={id} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
     </div>
   );
 }

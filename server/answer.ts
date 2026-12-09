@@ -25,9 +25,14 @@ export type BotAnswer = {
 const CALL = (phone: string) =>
   phone && !/pending/i.test(phone) ? phone : "the office";
 
-function blank(value: string | null | undefined): boolean {
+function publicField(value: string | null | undefined): string {
   const v = (value || "").trim();
-  return v.length === 0 || /^pending\b/i.test(v);
+  if (!v || /^pending\b/i.test(v) || /pending\s*[—–-]\s*add your/i.test(v)) return "";
+  return v;
+}
+
+function blank(value: string | null | undefined): boolean {
+  return publicField(value).length === 0;
 }
 
 function list(items: string[] | null | undefined): string {
@@ -65,45 +70,71 @@ function matchedService(lower: string, services: string[]): string {
   return known.find((item) => lower.includes(item)) || "";
 }
 
-export function answerFromKnowledge(knowledge: Knowledge, message: string): BotAnswer {
+export function answerFromKnowledge(raw: Knowledge, message: string): BotAnswer {
+  const knowledge: Knowledge = {
+    ...raw,
+    name: publicField(raw.name),
+    phone: publicField(raw.phone),
+    address: publicField(raw.address),
+    hours: publicField(raw.hours),
+    directions: publicField(raw.directions),
+    bookingNote: publicField(raw.bookingNote),
+    about: publicField(raw.about),
+    emergency: publicField(raw.emergency),
+    services: (raw.services || []).map((item) => publicField(item)).filter(Boolean),
+    insurance: (raw.insurance || []).map((item) => publicField(item)).filter(Boolean),
+  };
   const text = message.trim();
   const phone = CALL(knowledge.phone);
   const office = knowledge.name || "the office";
+  const missing = (subject: string) =>
+    phone === "the office"
+      ? `I don't have ${subject} on file. Leave your name and a phone or email and the office will call you back.`
+      : `I don't have ${subject} on file. Please call ${phone}, or leave your name and a phone or email and the office will call you back.`;
+  let needsCallback = false;
+  const safe = (answer: BotAnswer): BotAnswer => {
+    if (!/pending/i.test(answer.text)) return answer;
+    return {
+      ...answer,
+      showLead: true,
+      text:
+        phone === "the office"
+          ? "I don't have that on file yet. Leave your name and a phone or email and the office will call you back."
+          : `I don't have that on file yet. Please call ${phone}, or leave your name and a phone or email and the office will call you back.`,
+    };
+  };
 
   if (isEmergency(text)) {
-    return {
+    return safe({
       redactUser: true,
       showLead: false,
-      text: `If this is a medical emergency, call 911 now. For an urgent dental problem, call ${office} at ${phone}. Please don't send health details in this chat.`,
-    };
+      text: `If this is a medical emergency, call 911 now. For an urgent dental problem, call ${office}${phone === "the office" ? "" : ` at ${phone}`}. Please don't send health details in this chat.`,
+    });
   }
 
   if (isAdviceRequest(text)) {
-    return {
+    return safe({
       redactUser: true,
       showLead: true,
-      text: `I can't help with symptoms, diagnosis, or treatment. This isn't dental advice. Please call ${office} at ${phone}, and don't share health details here. If it's an emergency, call 911.`,
-    };
+      text: `I can't help with symptoms, diagnosis, or treatment. This isn't dental advice. Please call ${office}${phone === "the office" ? "" : ` at ${phone}`}, and don't share health details here. If it's an emergency, call 911.`,
+    });
   }
 
   const qa = matchQa(knowledge.qa || [], text);
   if (qa) {
-    return {
+    return safe({
       text: `${qa} For anything about your own health, call ${phone}.`,
       redactUser: false,
       showLead: false,
-    };
+    });
   }
 
   const lower = text.toLowerCase();
   const parts: string[] = [];
 
   if (/\b(hours|open|closing|close|when are you|what time)\b/i.test(text)) {
-    parts.push(
-      blank(knowledge.hours)
-        ? `I don't have ${office}'s hours on file. Please call ${phone}.`
-        : `${office} is open ${knowledge.hours}.`,
-    );
+    if (blank(knowledge.hours)) needsCallback = true;
+    parts.push(blank(knowledge.hours) ? missing(`${office}'s hours`) : `${office} is open ${knowledge.hours}.`);
   }
 
   if (/\b(insurance|delta dental|cigna|aetna|metlife|medicaid|medicare|guardian|humana|ppo|hmo|plan)\b/i.test(text)) {
@@ -116,7 +147,8 @@ export function answerFromKnowledge(knowledge: Knowledge, message: string): BotA
         `${office} lists these plans: ${list(plans)}. If you don't see yours, call ${phone} before you come in. Coverage depends on your plan.`,
       );
     } else {
-      parts.push(`I don't have an insurance list on file for ${office}. Please call ${phone}.`);
+      needsCallback = true;
+      parts.push(missing(`an insurance list for ${office}`));
     }
   }
 
@@ -130,7 +162,8 @@ export function answerFromKnowledge(knowledge: Knowledge, message: string): BotA
         `I don't see that exact service on file. ${office} lists: ${list(services)}. Call ${phone} to confirm.`,
       );
     } else {
-      parts.push(`I don't have a service list on file for ${office}. Please call ${phone}.`);
+      needsCallback = true;
+      parts.push(missing(`a service list for ${office}`));
     }
   }
 
@@ -142,7 +175,7 @@ export function answerFromKnowledge(knowledge: Knowledge, message: string): BotA
     parts.push(
       bits.length
         ? `${office} is at ${bits.join(". ")}.`
-        : `I don't have directions on file. Please call ${phone}.`,
+        : (needsCallback = true, missing("directions")),
     );
   }
 
@@ -166,26 +199,26 @@ export function answerFromKnowledge(knowledge: Knowledge, message: string): BotA
   }
 
   if (parts.length > 0) {
-    return {
+    return safe({
       text: unique(parts).join(" "),
       redactUser: false,
-      showLead: /\b(book|appointment|schedule|new patient)\b/i.test(text),
-    };
+      showLead: needsCallback || /\b(book|appointment|schedule|new patient)\b/i.test(text),
+    });
   }
 
   if (/\b(hello|hi|hey|good morning|good afternoon)\b/i.test(text) && text.length < 40) {
-    return {
+    return safe({
       text: `Hi, I'm the front desk assistant for ${office}. I can help with hours, services, insurance, directions, and how to reach the office.`,
       redactUser: false,
       showLead: false,
-    };
+    });
   }
 
-  return {
+  return safe({
     text: `I don't have that in the information ${office} gave me. Please call ${phone}. I can take your name and a phone or email so the office can call you back.`,
     redactUser: false,
     showLead: true,
-  };
+  });
 }
 
 function unique(parts: string[]): string[] {

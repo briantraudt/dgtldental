@@ -46,6 +46,7 @@ export default function Dashboard() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
+  const [tab, setTab] = useState("leads");
 
   useEffect(() => {
     let cancelled = false;
@@ -144,18 +145,22 @@ export default function Dashboard() {
     const form = new FormData(event.currentTarget);
     setBusy(true);
     setError("");
+    const clean = (value: FormDataEntryValue | null) => {
+      const text = String(value || "").trim();
+      return /^pending\b/i.test(text) ? "" : text;
+    };
     const { error: updateError } = await practiceDb().from("clinics").update({
-      name: form.get("name"),
-      phone: form.get("phone"),
-      address: form.get("address"),
-      office_hours: form.get("hours"),
-      services_offered: String(form.get("services") || "").split(",").map((item) => item.trim()).filter(Boolean),
-      insurance_accepted: String(form.get("insurance") || "").split(",").map((item) => item.trim()).filter(Boolean),
-      directions: form.get("directions"),
-      booking_note: form.get("booking"),
-      about: form.get("about"),
-      emergency_instructions: form.get("emergency"),
-      website_url: form.get("website"),
+      name: clean(form.get("name")),
+      phone: clean(form.get("phone")),
+      address: clean(form.get("address")),
+      office_hours: clean(form.get("hours")),
+      services_offered: String(form.get("services") || "").split(",").map((item) => item.trim()).filter((item) => item && !/^pending\b/i.test(item)),
+      insurance_accepted: String(form.get("insurance") || "").split(",").map((item) => item.trim()).filter((item) => item && !/^pending\b/i.test(item)),
+      directions: clean(form.get("directions")),
+      booking_note: clean(form.get("booking")),
+      about: clean(form.get("about")),
+      emergency_instructions: clean(form.get("emergency")),
+      website_url: clean(form.get("website")),
       updated_at: new Date().toISOString(),
     }).eq("clinic_id", clinic.clinic_id);
     setBusy(false);
@@ -200,7 +205,7 @@ export default function Dashboard() {
   const active = clinic.subscription_status === "trialing" || clinic.subscription_status === "active";
 
   return (
-    <AppShell wide>
+    <AppShell wide reserveBottom={tab === "knowledge"}>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-light tracking-tight">{clinic.name}</h1>
@@ -208,8 +213,8 @@ export default function Dashboard() {
         </div>
         <Button variant="outline" onClick={logout}>Log out</Button>
       </div>
-      {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
-      {notice && <p className="mt-4 text-sm text-primary">{notice}</p>}
+      {tab !== "knowledge" && error && <p className="mt-4 text-sm text-destructive">{error}</p>}
+      {tab !== "knowledge" && notice && <p className="mt-4 text-sm text-primary">{notice}</p>}
       {clinic.billing_alert && <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm">{clinic.billing_alert}</p>}
       {!clinic.onboarding_complete && (
         <p className="mt-4 text-sm">Your knowledge base is still a placeholder. <Link className="text-primary" to="/onboarding">Finish setup</Link>.</p>
@@ -221,7 +226,7 @@ export default function Dashboard() {
         <Stat label="Leads" value={String(leads.length)} detail="Name, contact, and reason" />
       </div>
 
-      <Tabs defaultValue="leads" className="mt-8">
+      <Tabs value={tab} onValueChange={setTab} className="mt-8">
         <TabsList>
           <TabsTrigger value="leads">Leads</TabsTrigger>
           <TabsTrigger value="chats">Chats</TabsTrigger>
@@ -260,23 +265,18 @@ export default function Dashboard() {
         </TabsContent>
 
         <TabsContent value="knowledge" className="mt-4">
-          <div className="sticky top-0 z-10 -mx-1 mb-3 flex items-center justify-between gap-3 border-b border-border bg-background/95 px-1 py-3 backdrop-blur">
-            <p className={`text-sm ${error ? "text-destructive" : "text-muted-foreground"}`} role="status">{error || notice || "Edit any field, then save."}</p>
-            <Button type="submit" form="knowledge-form" disabled={busy}>{busy ? "Saving…" : "Save"}</Button>
-          </div>
-          <form id="knowledge-form" onSubmit={saveKnowledge} className="space-y-3 pb-8">
-            <Field name="name" label="Practice name" defaultValue={clinic.name} />
-            <Field name="phone" label="Phone" defaultValue={clinic.phone} />
-            <Field name="address" label="Address" defaultValue={clinic.address} />
-            <Field name="website" label="Website" defaultValue={clinic.website_url || ""} />
-            <Area name="hours" label="Hours" defaultValue={clinic.office_hours} />
-            <Area name="services" label="Services, comma separated" defaultValue={(clinic.services_offered || []).join(", ")} />
-            <Area name="insurance" label="Insurance, comma separated" defaultValue={(clinic.insurance_accepted || []).join(", ")} />
-            <Area name="directions" label="Directions" defaultValue={clinic.directions || ""} />
-            <Area name="booking" label="How to book or ask for a call" defaultValue={clinic.booking_note || ""} />
-            <Area name="about" label="About" defaultValue={clinic.about || ""} />
-            <Area name="emergency" label="What to say in an urgent case" defaultValue={clinic.emergency_instructions} />
-            <Button type="submit" disabled={busy}>Save knowledge base</Button>
+          <form id="knowledge-form" onSubmit={saveKnowledge} className="space-y-3">
+            <Field name="name" label="Practice name" defaultValue={shown(clinic.name)} placeholder="Lakeside Dental" />
+            <Field name="phone" label="Phone" defaultValue={shown(clinic.phone)} placeholder="(737) 315-3818" />
+            <Field name="address" label="Address" defaultValue={shown(clinic.address)} placeholder="Street, city, and ZIP" />
+            <Field name="website" label="Website" defaultValue={shown(clinic.website_url)} placeholder="https://your-office.com" />
+            <Area name="hours" label="Hours" defaultValue={shown(clinic.office_hours)} placeholder="Mon–Thu: 8 AM–5 PM" />
+            <Area name="services" label="Services, comma separated" defaultValue={shownList(clinic.services_offered)} placeholder="Cleanings, crowns, implants" />
+            <Area name="insurance" label="Insurance, comma separated" defaultValue={shownList(clinic.insurance_accepted)} placeholder="Delta Dental, Cigna" />
+            <Area name="directions" label="Directions" defaultValue={shown(clinic.directions)} placeholder="How patients find the office" />
+            <Area name="booking" label="How to book or ask for a call" defaultValue={shown(clinic.booking_note)} placeholder="Call the office to schedule" />
+            <Area name="about" label="About" defaultValue={shown(clinic.about)} placeholder="A short description of the practice" />
+            <Area name="emergency" label="What to say in an urgent case" defaultValue={shown(clinic.emergency_instructions)} placeholder="Call 911 for a medical emergency, or call the office" />
           </form>
           <form onSubmit={addQa} className="mt-8 space-y-3 border-t border-border pt-6">
             <h2 className="text-lg font-medium">Extra answers</h2>
@@ -320,8 +320,28 @@ export default function Dashboard() {
           )}
         </TabsContent>
       </Tabs>
+      {tab === "knowledge" && (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur">
+          <div className="max-w-5xl mx-auto flex items-center justify-between gap-3 px-4 py-3">
+            <p className={`text-sm ${error ? "text-destructive" : "text-muted-foreground"}`} role="status">
+              {error || notice || "Edit any field, then save."}
+            </p>
+            <Button type="submit" form="knowledge-form" disabled={busy}>{busy ? "Saving…" : "Save"}</Button>
+          </div>
+        </div>
+      )}
     </AppShell>
   );
+}
+
+function shown(value: string | null | undefined): string {
+  const text = (value || "").trim();
+  if (!text || /^pending\b/i.test(text)) return "";
+  return text;
+}
+
+function shownList(values: string[] | null | undefined): string {
+  return (values || []).map((item) => shown(item)).filter(Boolean).join(", ");
 }
 
 function Stat({ label, value, detail }: { label: string; value: string; detail: string }) {
@@ -334,20 +354,20 @@ function Stat({ label, value, detail }: { label: string; value: string; detail: 
   );
 }
 
-function Field({ name, label, defaultValue = "" }: { name: string; label: string; defaultValue?: string }) {
+function Field({ name, label, defaultValue = "", placeholder = "" }: { name: string; label: string; defaultValue?: string; placeholder?: string }) {
   return (
     <div className="space-y-1.5">
       <Label htmlFor={name}>{label}</Label>
-      <Input id={name} name={name} defaultValue={defaultValue} />
+      <Input id={name} name={name} defaultValue={defaultValue} placeholder={placeholder} />
     </div>
   );
 }
 
-function Area({ name, label, defaultValue = "" }: { name: string; label: string; defaultValue?: string }) {
+function Area({ name, label, defaultValue = "", placeholder = "" }: { name: string; label: string; defaultValue?: string; placeholder?: string }) {
   return (
     <div className="space-y-1.5">
       <Label htmlFor={name}>{label}</Label>
-      <Textarea id={name} name={name} defaultValue={defaultValue} />
+      <Textarea id={name} name={name} defaultValue={defaultValue} placeholder={placeholder} />
     </div>
   );
 }

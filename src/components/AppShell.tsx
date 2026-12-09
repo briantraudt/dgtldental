@@ -1,11 +1,28 @@
 import { Link } from "react-router-dom";
 import toothIcon from "@/assets/tooth-icon.png";
 import { AccountLinks } from "@/components/AccountLinks";
+import { supabase } from "@/integrations/supabase/client";
+import { useSession } from "@/lib/account";
 
-export function AppShell({ children, wide = false }: { children: React.ReactNode; wide?: boolean }) {
+export function AppShell({
+  children,
+  wide = false,
+  reserveBottom = false,
+}: {
+  children: React.ReactNode;
+  wide?: boolean;
+  reserveBottom?: boolean;
+}) {
+  const { session } = useSession();
   const width = wide ? "max-w-5xl" : "max-w-xl";
+
+  async function logout() {
+    await supabase.auth.signOut();
+    window.location.href = "/";
+  }
+
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
+    <div className={`min-h-screen bg-background text-foreground flex flex-col ${reserveBottom ? "pb-24" : ""}`}>
       <header className="border-b border-border">
         <div className={`${width} mx-auto px-4 h-14 flex items-center justify-between gap-4`}>
           <Link to="/" className="flex items-center gap-2">
@@ -20,10 +37,15 @@ export function AppShell({ children, wide = false }: { children: React.ReactNode
       </header>
       <main className={`${width} mx-auto px-4 py-8 w-full flex-1`}>{children}</main>
       <footer className="border-t border-border py-6 text-center text-sm text-muted-foreground">
-        <Link to="/privacy" className="hover:text-foreground">Privacy</Link>
-        <span className="mx-2">·</span>
-        <Link to="/terms" className="hover:text-foreground">Terms</Link>
-        <p className="mt-2">DGTL is a product of Good Business HQ LLC</p>
+        <nav className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
+          <Link to="/privacy" className="hover:text-foreground">Privacy</Link>
+          <Link to="/terms" className="hover:text-foreground">Terms</Link>
+          <a href="mailto:hello@dgtldental.com" className="hover:text-foreground">Contact</a>
+          {session && (
+            <button type="button" onClick={logout} className="hover:text-foreground">Log out</button>
+          )}
+        </nav>
+        <p className="mt-2">© Good Business HQ LLC</p>
       </footer>
     </div>
   );
