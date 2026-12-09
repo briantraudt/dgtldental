@@ -1,0 +1,90 @@
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import type { OfficeProfile } from "@/lib/office-profile";
+
+export function OfficeSections({ profile, onChange }: { profile: OfficeProfile; onChange: (next: OfficeProfile) => void }) {
+  function set<K extends keyof OfficeProfile>(section: K, patch: Partial<OfficeProfile[K]>) {
+    onChange({ ...profile, [section]: { ...profile[section], ...patch } });
+  }
+
+  return (
+    <div className="space-y-6">
+      <Section title="New patients and ages">
+        <Select label="Accepting new patients" value={profile.newPatients.accepting} onChange={(accepting) => set("newPatients", { accepting })} options={["", "Yes", "Yes, limited", "Waitlist", "No"]} />
+        <Field label="What to bring" value={profile.newPatients.bring} onChange={(bring) => set("newPatients", { bring })} />
+        <Field label="First visit" value={profile.newPatients.firstVisit} onChange={(firstVisit) => set("newPatients", { firstVisit })} />
+        <Select label="Do you treat children?" value={profile.ages.seeKids} onChange={(seeKids) => set("ages", { seeKids })} options={["", "Yes", "No"]} />
+        <Field label="Youngest age" value={profile.ages.minAge} onChange={(minAge) => set("ages", { minAge })} />
+      </Section>
+      <Section title="Insurance">
+        <Select label="Insurance stance" value={profile.insurance.stance} onChange={(stance) => set("insurance", { stance })} options={["", "In-network with the plans listed", "Out-of-network, we file claims", "Some in-network, some out-of-network", "Fee-for-service only"]} />
+        <Select label="Medicaid" value={profile.insurance.medicaid} onChange={(medicaid) => set("insurance", { medicaid })} options={["", "Yes", "No", "Some providers"]} />
+      </Section>
+      <Section title="Payment and financing">
+        <Field label="Payment methods" value={profile.payment.methods} onChange={(methods) => set("payment", { methods })} />
+        <Field label="Financing" value={profile.payment.financing} onChange={(financing) => set("payment", { financing })} />
+        <Field label="Membership plan" value={profile.payment.membership} onChange={(membership) => set("payment", { membership })} />
+      </Section>
+      <Section title="Booking and cancellation">
+        <Field label="How patients book" value={profile.booking.method} onChange={(method) => set("booking", { method })} />
+        <Field label="Online booking link" value={profile.booking.url} onChange={(url) => set("booking", { url })} />
+        <Select label="Cancellation notice" value={profile.booking.cancelWindow} onChange={(cancelWindow) => set("booking", { cancelWindow })} options={["", "None", "24 hours", "48 hours", "Other"]} />
+        <Area label="Cancellation note" value={profile.booking.cancelNote} onChange={(cancelNote) => set("booking", { cancelNote })} />
+      </Section>
+      <Section title="Emergencies">
+        <Select label="Same-day emergencies" value={profile.emergency.sameDay} onChange={(sameDay) => set("emergency", { sameDay })} options={["", "Yes, call us", "Call to check", "No, we will direct you", "Go to the ER"]} />
+        <Area label="What to tell an urgent caller" value={profile.emergency.instructions} onChange={(instructions) => set("emergency", { instructions })} />
+      </Section>
+      <Section title="Providers, languages, and the office">
+        <Field label="Dentist name" value={profile.providers.name} onChange={(name) => set("providers", { name })} />
+        <Field label="Credentials" value={profile.providers.credentials} onChange={(credentials) => set("providers", { credentials })} />
+        <Field label="Languages spoken" value={profile.languages.spoken} onChange={(spoken) => set("languages", { spoken })} />
+        <Field label="Parking" value={profile.location.parking} onChange={(parking) => set("location", { parking })} />
+        <Field label="Accessibility" value={profile.location.accessibility} onChange={(accessibility) => set("location", { accessibility })} />
+        <Field label="Sedation or comfort options" value={profile.services.sedation} onChange={(sedation) => set("services", { sedation })} />
+      </Section>
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-3">
+      <h2 className="text-lg font-medium">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function Field({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  const id = label.toLowerCase().replace(/[^a-z]+/g, "-");
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Input id={id} value={value} onChange={(event) => onChange(event.target.value)} />
+    </div>
+  );
+}
+
+function Area({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  const id = label.toLowerCase().replace(/[^a-z]+/g, "-");
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Textarea id={id} value={value} onChange={(event) => onChange(event.target.value)} />
+    </div>
+  );
+}
+
+function Select({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: string[] }) {
+  const id = label.toLowerCase().replace(/[^a-z]+/g, "-");
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <select id={id} className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={value} onChange={(event) => onChange(event.target.value)}>
+        {options.map((option) => <option key={option || "blank"} value={option}>{option || "Choose"}</option>)}
+      </select>
+    </div>
+  );
+}

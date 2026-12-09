@@ -8,8 +8,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { api } from "@/lib/api";
 import { HoursGrid } from "@/components/HoursGrid";
+import { OfficeSections } from "@/components/OfficeSections";
 import { issueFor, issueSummary, officeIssues } from "@/lib/office-fields";
 import { hoursTextFromWeek, weekFromHoursText, type HourDay } from "../../server/practice-hours.ts";
+import { emptyProfile, profileFromUnknown, type OfficeProfile } from "@/lib/office-profile";
 import { practiceDb } from "@/lib/practice-db";
 
 type Draft = {
@@ -55,16 +57,19 @@ export default function Onboarding() {
   const [hydrated, setHydrated] = useState(false);
   const [found, setFound] = useState<Record<string, boolean>>({});
   const [week, setWeek] = useState<HourDay[]>(() => weekFromHoursText(""));
+  const [profile, setProfile] = useState<OfficeProfile>(() => emptyProfile());
   const [step, setStep] = useState(0);
   const draftRef = useRef(draft);
   const urlRef = useRef(url);
   const dirtyRef = useRef(dirty);
   const clinicRef = useRef("");
+  const profileRef = useRef(profile);
   const saveQueue = useRef<Promise<unknown>>(Promise.resolve());
   draftRef.current = draft;
   urlRef.current = url;
   dirtyRef.current = dirty;
   clinicRef.current = clinicId;
+  profileRef.current = profile;
 
   function persist(next: Draft, website: string, live: boolean): Promise<string | null> {
     const job = saveQueue.current.then(async () => {
@@ -79,8 +84,10 @@ export default function Onboarding() {
         services_offered: next.services,
         insurance_accepted: next.insurance,
         directions: next.directions,
-        booking_note: next.bookingNote,
+        booking_note: next.bookingNote || [profileRef.current.booking.method, profileRef.current.booking.url, profileRef.current.booking.cancelNote].filter(Boolean).join(". "),
         about: next.about,
+        emergency_instructions: profileRef.current.emergency.instructions || undefined,
+        profile: profileRef.current,
         website_url: website,
         updated_at: new Date().toISOString(),
       };
@@ -129,6 +136,8 @@ export default function Onboarding() {
         directions: string | null;
         booking_note: string | null;
         about: string | null;
+        emergency_instructions?: string | null;
+        profile?: unknown;
       } | null;
       if (!clinic) {
         navigate("/signup");
@@ -148,6 +157,11 @@ export default function Onboarding() {
         bookingNote: shown(clinic.booking_note),
         about: shown(clinic.about),
       });
+      const loadedProfile = profileFromUnknown(clinic.profile);
+      if (!loadedProfile.emergency.instructions && clinic.emergency_instructions) {
+        loadedProfile.emergency.instructions = shown(clinic.emergency_instructions);
+      }
+      setProfile(loadedProfile);
       setWeek(weekFromHoursText(shown(clinic.office_hours)));
       setHydrated(true);
     });
@@ -340,6 +354,7 @@ export default function Onboarding() {
         <Area label="Directions" value={draft.directions} placeholder="How patients find the office" onChange={(directions) => changeDraft({ ...draft, directions })} />
         <Area label="How patients should book" value={draft.bookingNote} placeholder="Call the office to schedule" onChange={(bookingNote) => changeDraft({ ...draft, bookingNote })} />
         <Area label="Short about text" value={draft.about} placeholder="A short description of the practice" onChange={(about) => changeDraft({ ...draft, about })} />
+        <OfficeSections profile={profile} onChange={(next) => { setProfile(next); setDirty(true); setSaved(false); }} />
         </div>
         <div className={step === 2 ? "" : "hidden"}>
           <HoursGrid week={week} onChange={(nextWeek) => { setWeek(nextWeek); changeDraft({ ...draft, hours: hoursTextFromWeek(nextWeek) }); }} />
