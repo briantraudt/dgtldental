@@ -34,6 +34,17 @@ function subscriptionIdFromInvoice(invoice: Stripe.Invoice): string | null {
   return idOf(parent?.subscription_details?.subscription);
 }
 
+async function allowRate(env: Env, bucket: string, limit: number, windowSeconds: number): Promise<boolean> {
+  if (!env.billingSecret) return true;
+  const allowed = await rpc(env, "consume_rate_limit", {
+    p_secret: env.billingSecret,
+    p_bucket: bucket.slice(0, 160),
+    p_limit: limit,
+    p_window_seconds: windowSeconds,
+  });
+  return allowed === true;
+}
+
 function header(headers: Headers, name: string): string {
   const value = headers[name] ?? headers[name.toLowerCase()];
   if (Array.isArray(value)) return value[0] || "";
@@ -263,6 +274,8 @@ export async function handleWebhook(env: Env, req: RequestContext): Promise<ApiR
 export async function handleScrape(env: Env, req: RequestContext): Promise<ApiResult> {
   const session = await requireUser(env, header(req.headers, "authorization"));
   if (!session) return fail(401, "Please log in again.");
+  const allowed = await allowRate(env, `scrape:${session.user.id}`, 8, 60 * 60);
+  if (!allowed) return fail(429, "Too many website reads. Try again in an hour.");
   const url = String(req.body.url || "");
   try {
     const draft = await scrapePractice(url);
@@ -285,6 +298,8 @@ export async function handleWidgetChat(env: Env, req: RequestContext): Promise<A
   const message = String(req.body.message || "").trim().slice(0, 500);
   const sessionId = String(req.body.sessionId || "").slice(0, 80);
   if (!clinicId || !message) return fail(400, "Message and clinic are required.");
+  const allowed = await allowRate(env, `chat:${clinicId}`, 40, 60);
+  if (!allowed) return fail(429, "This chat is busy. Please call the office.");
 
   const loaded = await rpc(env, "load_widget_knowledge", {
     p_secret: env.billingSecret,
@@ -293,7 +308,7 @@ export async function handleWidgetChat(env: Env, req: RequestContext): Promise<A
   if (!loaded) return fail(404, "This office's assistant is not active.");
 
   const answer = answerFromKnowledge(asKnowledge(loaded as Record<string, unknown>), message);
-  const stored = answer.redactUser ? redactVisitorText(message) : message;
+  const stored = redactVisitorText(message);
   await rpc(env, "record_widget_turn", {
     p_secret: env.billingSecret,
     p_clinic_id: clinicId,

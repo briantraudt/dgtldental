@@ -87,6 +87,12 @@ export default function Onboarding() {
         .update(update)
         .eq("clinic_id", id);
       if (updateError) return updateError.message || "Could not save. Try again.";
+      if (live) {
+        const { error: liveError } = await (supabase as unknown as {
+          rpc: (fn: string, args: { p_clinic_id: string }) => Promise<{ error: { message: string } | null }>;
+        }).rpc("set_practice_live", { p_clinic_id: id });
+        if (liveError) return liveError.message || "Could not turn the chat on.";
+      }
       return null;
     });
     saveQueue.current = job.then(() => undefined, () => undefined);
