@@ -1,6 +1,7 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { fieldSlug } from "@/lib/office-fields";
 import type { OfficeProfile } from "@/lib/office-profile";
 
 export function OfficeSections({
@@ -10,7 +11,7 @@ export function OfficeSections({
 }: {
   profile: OfficeProfile;
   onChange: (next: OfficeProfile) => void;
-  part?: "all" | "patients" | "insurance" | "booking" | "people" | "leads";
+  part?: "all" | "patients" | "insurance" | "booking" | "people" | "leads" | "location";
 }) {
   function set<K extends "newPatients" | "ages" | "insurance" | "payment" | "booking" | "emergency" | "providers" | "languages" | "contact" | "widget" | "leads" | "location" | "services">(
     section: K,
@@ -48,6 +49,10 @@ export function OfficeSections({
         <Select label="Same-day emergencies" value={profile.emergency.sameDay} onChange={(sameDay) => set("emergency", { sameDay })} options={["", "Yes, call us", "Call to check", "No, we will direct you", "Go to the ER"]} />
         <Area label="What to tell an urgent caller" value={profile.emergency.instructions} onChange={(instructions) => set("emergency", { instructions })} />
       </Section>}
+      {show("location") && <Section title="Parking and accessibility">
+        <Field label="Parking" value={profile.location.parking} onChange={(parking) => set("location", { parking })} />
+        <Field label="Accessibility" value={profile.location.accessibility} onChange={(accessibility) => set("location", { accessibility })} />
+      </Section>}
       {show("people") && <Section title="Providers, languages, and the office">
         <Field label="Dentist name" value={profile.providers.name} onChange={(name) => set("providers", { name })} />
         <Field label="Credentials" value={profile.providers.credentials} onChange={(credentials) => set("providers", { credentials })} />
@@ -56,8 +61,6 @@ export function OfficeSections({
         <Field label="Languages spoken" value={profile.languages.spoken} onChange={(spoken) => set("languages", { spoken })} />
         <Field label="Text number" value={profile.contact.textPhone} onChange={(textPhone) => set("contact", { textPhone })} />
         <Field label="Public email" value={profile.contact.email} onChange={(email) => set("contact", { email })} />
-        <Field label="Parking" value={profile.location.parking} onChange={(parking) => set("location", { parking })} />
-        <Field label="Accessibility" value={profile.location.accessibility} onChange={(accessibility) => set("location", { accessibility })} />
         <Field label="Sedation or comfort options" value={profile.services.sedation} onChange={(sedation) => set("services", { sedation })} />
       </Section>}
       {show("leads") && <Section title="Chat and leads">
@@ -78,7 +81,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function Field({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  const id = label.toLowerCase().replace(/[^a-z]+/g, "-");
+  const id = fieldSlug(label);
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
@@ -88,7 +91,7 @@ function Field({ label, value, onChange }: { label: string; value: string; onCha
 }
 
 function Area({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  const id = label.toLowerCase().replace(/[^a-z]+/g, "-");
+  const id = fieldSlug(label);
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
@@ -98,7 +101,7 @@ function Area({ label, value, onChange }: { label: string; value: string; onChan
 }
 
 function Select({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: string[] }) {
-  const id = label.toLowerCase().replace(/[^a-z]+/g, "-");
+  const id = fieldSlug(label);
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>

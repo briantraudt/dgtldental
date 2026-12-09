@@ -8,7 +8,7 @@ export function ServiceChecklist({
   onChange: (next: Record<string, ServiceState | "">) => void;
 }) {
   return (
-    <div className="space-y-2">
+    <div id="service-checklist" className="space-y-2">
       <p className="text-sm font-medium">Services</p>
       {SERVICE_CATALOG.map((item) => (
         <label key={item.key} className="grid grid-cols-[1fr_auto] items-center gap-3 text-sm">

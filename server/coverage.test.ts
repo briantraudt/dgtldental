@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { coverageItems, coverageScore } from "../src/lib/coverage.ts";
+import { coverageFieldHref, coverageGroups, coverageItems, coverageLinks, coverageScore } from "../src/lib/coverage.ts";
+import { fieldSlug } from "../src/lib/office-fields.ts";
 import { emptyProfile } from "../src/lib/office-profile.ts";
 
 test("the coverage meter counts about 35 question types", () => {
@@ -44,4 +45,33 @@ test("the coverage meter counts about 35 question types", () => {
     },
   });
   assert.equal(score.ready, score.total);
+});
+
+test("every question type links to the wizard step that edits it", () => {
+  const input = {
+    name: "",
+    phone: "",
+    address: "",
+    hours: "",
+    services: [],
+    insurance: [],
+    directions: "",
+    bookingNote: "",
+    about: "",
+    profile: emptyProfile(),
+  };
+  const items = coverageItems(input);
+  const links = coverageLinks(input);
+  assert.deepEqual(links.map((item) => item.id).sort(), items.map((item) => item.id).sort());
+  assert.equal(fieldSlug("Do you treat children?"), "do-you-treat-children");
+  const patients = coverageGroups(input).find((group) => group.label === "Patients");
+  assert.ok(patients);
+  assert.deepEqual(
+    patients.items.filter((item) => !item.ready).map((item) => item.label),
+    ["Services", "A named service", "New patients", "First visit", "What to bring", "Children"],
+  );
+  assert.equal(coverageFieldHref(3, "accepting-new-patients"), "/onboarding?step=3&focus=accepting-new-patients");
+  const insurance = coverageGroups(input).find((group) => group.label === "Insurance");
+  assert.deepEqual(insurance?.items.map((item) => item.label), ["Insurance list", "Insurance stance", "Medicaid", "Financing", "Membership plan", "Payment methods"]);
+  assert.equal(links.filter((item) => item.step == null).every((item) => item.ready && item.fieldId === ""), true);
 });
