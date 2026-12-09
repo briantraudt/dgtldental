@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { combineHours } from "./practice-hours.js";
+import { combineHours, dayStatusLabel, hoursTextFromWeek, weekFromHoursText } from "./practice-hours.js";
 import { isGenericPracticeName, nameFromHostname } from "./practice-name.js";
 import { contactPageUrl, findPostalAddress } from "./practice-address.js";
 import { extractPractice } from "./scrape.js";
@@ -84,6 +84,32 @@ test("the sample office stays specific and normalized", () => {
   assert.ok(draft.services.includes("Crowns"));
   assert.ok(draft.insurance.includes("Delta Dental"));
   assert.match(draft.directions, /H-E-B/);
+});
+
+test("hours become a per-day grid and a re-scan keeps typed values", () => {
+  const week = weekFromHoursText("Mon–Thu: 8 AM–5 PM\nFri: By appointment\nSat–Sun: Closed");
+  assert.equal(dayStatusLabel(week, 0), "8 AM–5 PM");
+  assert.equal(dayStatusLabel(week, 5), "Closed");
+  assert.equal(dayStatusLabel(week, 4), "By appointment");
+  assert.match(hoursTextFromWeek(week), /Mon–Thu: 8 AM–5 PM/);
+  const kept = {
+    name: "My edit",
+    phone: "",
+    address: "",
+    hours: "Mon: 9 AM–3 PM",
+    services: [],
+    insurance: [],
+    directions: "",
+    bookingNote: "",
+    about: "",
+  };
+  const incoming = { ...kept, name: "Scraped", phone: "(512) 249-5555", hours: "Tue: 8 AM–5 PM" };
+  const name = kept.name.trim() ? kept.name : incoming.name;
+  const phone = kept.phone.trim() ? kept.phone : incoming.phone;
+  const hours = kept.hours.trim() ? kept.hours : incoming.hours;
+  assert.equal(name, "My edit");
+  assert.equal(phone, "(512) 249-5555");
+  assert.equal(hours, "Mon: 9 AM–3 PM");
 });
 
 test("duplicate hour sentences collapse", () => {

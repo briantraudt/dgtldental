@@ -298,14 +298,14 @@ export async function handleWidgetChat(env: Env, req: RequestContext): Promise<A
   const message = String(req.body.message || "").trim().slice(0, 500);
   const sessionId = String(req.body.sessionId || "").slice(0, 80);
   if (!clinicId || !message) return fail(400, "Message and clinic are required.");
-  const allowed = await allowRate(env, `chat:${clinicId}`, 40, 60);
-  if (!allowed) return fail(429, "This chat is busy. Please call the office.");
 
   const loaded = await rpc(env, "load_widget_knowledge", {
     p_secret: env.billingSecret,
     p_clinic_id: clinicId,
   });
   if (!loaded) return fail(404, "This office's assistant is not active.");
+  const allowed = await allowRate(env, `chat:${clinicId}`, 40, 60);
+  if (!allowed) return fail(429, "This chat is busy. Please call the office.");
 
   const answer = answerFromKnowledge(asKnowledge(loaded as Record<string, unknown>), message);
   const stored = redactVisitorText(message);

@@ -8,7 +8,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { api } from "@/lib/api";
+import { HoursGrid } from "@/components/HoursGrid";
 import { issueFor, issueSummary, officeIssues } from "@/lib/office-fields";
+import { hoursTextFromWeek, weekFromHoursText, type HourDay } from "../../server/practice-hours.ts";
 import { practiceDb } from "@/lib/practice-db";
 
 type Clinic = {
@@ -49,6 +51,7 @@ export default function Dashboard() {
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
   const [tab, setTab] = useState("leads");
+  const [week, setWeek] = useState<HourDay[]>(() => weekFromHoursText(""));
   const [form, setForm] = useState({
     name: "",
     phone: "",
@@ -107,6 +110,7 @@ export default function Dashboard() {
       about: shown(clinicRow.about),
       emergency: shown(clinicRow.emergency_instructions),
     });
+    setWeek(weekFromHoursText(shown(clinicRow.office_hours)));
     setLeads((leadRes.data || []) as Lead[]);
     setMessages((messageRes.data || []) as Message[]);
     setUsage(Number((usageRes.data as { message_count?: number } | null)?.message_count || 0));
@@ -342,7 +346,8 @@ export default function Dashboard() {
             <Field name="phone" label="Phone" required error={issueFor(knowledgeIssues, "phone")} value={form.phone} onChange={(phone) => setForm({ ...form, phone })} placeholder="(737) 315-3818" />
             <Field name="address" label="Address" required error={issueFor(knowledgeIssues, "address")} value={form.address} onChange={(address) => setForm({ ...form, address })} placeholder="Street, city, and ZIP" />
             <Field name="website" label="Website" value={form.website} onChange={(website) => setForm({ ...form, website })} placeholder="https://your-office.com" />
-            <Area name="hours" label="Hours" required error={issueFor(knowledgeIssues, "hours")} value={form.hours} onChange={(hours) => setForm({ ...form, hours })} placeholder="Mon–Thu: 8 AM–5 PM" />
+            <HoursGrid week={week} onChange={(nextWeek) => { setWeek(nextWeek); setForm({ ...form, hours: hoursTextFromWeek(nextWeek) }); }} />
+            {issueFor(knowledgeIssues, "hours") && <p className="text-sm text-destructive">{issueFor(knowledgeIssues, "hours")}</p>}
             <Area name="services" label="Services, comma separated" required error={issueFor(knowledgeIssues, "services")} value={form.services} onChange={(services) => setForm({ ...form, services })} placeholder="Cleanings, crowns, implants" />
             <Area name="insurance" label="Insurance, comma separated" value={form.insurance} onChange={(insurance) => setForm({ ...form, insurance })} placeholder="Delta Dental, Cigna" />
             <Area name="directions" label="Directions" value={form.directions} onChange={(directions) => setForm({ ...form, directions })} placeholder="How patients find the office" />
