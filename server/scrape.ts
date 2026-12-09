@@ -176,6 +176,35 @@ export function mergeDrafts(pages: PracticeDraft[]): PracticeDraft {
   return merged;
 }
 
+const PAGE_CAP = 8;
+
+export function campaignHomes(url: URL): URL[] {
+  const host = url.hostname.toLowerCase();
+  const prefix = ["lp.", "landing.", "go.", "promo."].find((item) => host.startsWith(item));
+  if (!prefix) return [];
+  const apex = host.slice(prefix.length);
+  return [new URL(`https://www.${apex}/`), new URL(`https://${apex}/`)];
+}
+
+export function robotsAllows(robots: string, path: string): boolean {
+  const lines = robots.split(/\r?\n/);
+  let applies = false;
+  const disallows: string[] = [];
+  for (const line of lines) {
+    const trimmed = line.trim();
+    const agent = trimmed.match(/^user-agent:\s*(.+)$/i);
+    if (agent) {
+      const name = agent[1].trim().toLowerCase();
+      applies = name === "*" || name.includes("dgtldentalbot");
+      continue;
+    }
+    if (!applies) continue;
+    const disallow = trimmed.match(/^disallow:\s*(.*)$/i);
+    if (disallow) disallows.push(disallow[1].trim());
+  }
+  return !disallows.some((rule) => rule && (path === rule || path.startsWith(rule)));
+}
+
 export async function scrapePractice(rawUrl: string): Promise<PracticeDraft> {
   const bundled = bundledSample(rawUrl);
   if (bundled) return bundled;
@@ -185,20 +214,60 @@ export async function scrapePractice(rawUrl: string): Promise<PracticeDraft> {
   const first = extractPractice(firstHtml, firstUrl.toString());
 
   const extras: PracticeDraft[] = [first];
-  const deadline = Date.now() + 15_000;
+  const deadline = Date.now() + 18_000;
   const seen = new Set<string>([firstUrl.href]);
-  for (const next of crawlTargets(firstHtml, firstUrl)) {
-    if (extras.length >= 5 || Date.now() > deadline) break;
-    if (seen.has(next.href)) continue;
+  const robotsCache = new Map<string, string>();
+  const queue = [...crawlTargets(firstHtml, firstUrl), ...campaignHomes(firstUrl)];
+  for (const home of campaignHomes(firstUrl)) queue.push(...await sitemapLinks(home.origin));
+  queue.push(...await sitemapLinks(firstUrl.origin));
+
+  for (const next of queue) {
+    if (extras.length >= PAGE_CAP || Date.now() > deadline) break;
+    if (seen.has(next.href) || next.host !== firstUrl.host && !campaignHomes(firstUrl).some((home) => home.host === next.host)) continue;
     seen.add(next.href);
     try {
+      validatePublicHttpUrl(next.toString());
+      if (!(await robotsOk(next, robotsCache))) continue;
       const html = await fetchHtml(next);
       extras.push(extractPractice(html, next.toString()));
+      if (next.host !== firstUrl.host) queue.push(...crawlTargets(html, next).slice(0, 3));
     } catch {
       // A missing page is normal.
     }
   }
   return mergeDrafts(extras);
+}
+
+async function robotsOk(url: URL, cache: Map<string, string>): Promise<boolean> {
+  if (!cache.has(url.origin)) {
+    try {
+      const response = await fetch(new URL("/robots.txt", url.origin), { signal: AbortSignal.timeout(4000) });
+      cache.set(url.origin, response.ok ? (await response.text()).slice(0, 100_000) : "");
+    } catch {
+      cache.set(url.origin, "");
+    }
+  }
+  return robotsAllows(cache.get(url.origin) || "", url.pathname);
+}
+
+async function sitemapLinks(origin: string): Promise<URL[]> {
+  try {
+    const response = await fetch(new URL("/sitemap.xml", origin), { signal: AbortSignal.timeout(4000) });
+    if (!response.ok) return [];
+    const xml = (await response.text()).slice(0, 200_000);
+    return [...xml.matchAll(/<loc>([^<]+)<\/loc>/gi)]
+      .map((match) => {
+        try {
+          return new URL(match[1].trim());
+        } catch {
+          return null;
+        }
+      })
+      .filter((url): url is URL => Boolean(url && /contact|about|service|insurance|team|hour|patient|emergency/i.test(url.pathname)))
+      .slice(0, 6);
+  } catch {
+    return [];
+  }
 }
 
 function bundledSample(rawUrl: string): PracticeDraft | null {
