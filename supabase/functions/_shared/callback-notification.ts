@@ -1,0 +1,6 @@
+// Keep callback emails free of visitor identity, contact details and free-text reasons.
+// Details stay inside the authenticated practice dashboard.
+export const callbackNotification = {
+  subject: "New callback request in DGTL Dental",
+  html: '<div style="font-family: sans-serif; max-width: 520px; color: #243056;"><h2>New callback request</h2><p>A website visitor has requested a callback. Sign in to your DGTL Dental dashboard to review and respond.</p><p><a href="https://www.dgtldental.com/dashboard">Open your dashboard</a></p></div>',
+} as const;
