@@ -8,6 +8,7 @@ import { FIELD_LIMITS } from "../../server/field-limits.ts";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { api } from "@/lib/api";
+import { browserReferralCandidate } from "@/lib/referral";
 import { CoverageMeter } from "@/components/CoverageMeter";
 import { HoursGrid } from "@/components/HoursGrid";
 import { OfficeSections } from "@/components/OfficeSections";
@@ -151,7 +152,7 @@ export default function Dashboard() {
     setBusy(true);
     setError("");
     try {
-      const result = await api<{ url?: string; needsBilling?: boolean; comingSoon?: boolean }>("/api/checkout", { clinicId: clinic.clinic_id });
+      const result = await api<{ url?: string; needsBilling?: boolean; comingSoon?: boolean }>("/api/checkout", { clinicId: clinic.clinic_id, referralCandidate: browserReferralCandidate() });
       if (result.comingSoon) {
         setError("Paid signup is not open yet. Email hello@dgtldental.com.");
         setBusy(false);

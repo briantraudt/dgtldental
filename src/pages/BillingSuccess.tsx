@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AppShell } from "@/components/AppShell";
 import { api } from "@/lib/api";
+import { clearBrowserReferralCandidate } from "@/lib/referral";
 
 export default function BillingSuccess() {
   const [params] = useSearchParams();
@@ -15,6 +16,7 @@ export default function BillingSuccess() {
     }
     api("/api/billing/confirm", { sessionId })
       .then(() => {
+        clearBrowserReferralCandidate();
         window.location.href = "/onboarding";
       })
       .catch((error: Error) => setMessage(error.message));

@@ -7,6 +7,7 @@ import { FIELD_LIMITS } from "../../server/field-limits.ts";
 import { Label } from "@/components/ui/label";
 import { supabase, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/integrations/supabase/client";
 import { api } from "@/lib/api";
+import { browserReferralCandidate } from "@/lib/referral";
 
 const checkoutComingSoon = import.meta.env.VITE_CHECKOUT_MODE === "coming_soon";
 
@@ -24,6 +25,7 @@ export default function Signup() {
     event.preventDefault();
     setBusy(true);
     setError("");
+    const referralCandidate = browserReferralCandidate();
     try {
       const response = await fetch(`${SUPABASE_URL}/functions/v1/register-practice`, {
         method: "POST",
@@ -40,7 +42,7 @@ export default function Signup() {
       const signedIn = await supabase.auth.signInWithPassword({ email: form.email.trim(), password: form.password });
       if (signedIn.error) throw signedIn.error;
 
-      const checkout = await api<{ url?: string; alreadyActive?: boolean; comingSoon?: boolean }>("/api/checkout", { clinicId: created.clinicId });
+      const checkout = await api<{ url?: string; alreadyActive?: boolean; comingSoon?: boolean }>("/api/checkout", { clinicId: created.clinicId, referralCandidate });
       if (checkout.comingSoon) {
         throw new Error("Paid signup is not open yet. Email hello@dgtldental.com and we will set your office up.");
       }

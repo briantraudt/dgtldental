@@ -17,6 +17,7 @@ import { fail, type ApiResult, type Env } from "./env.js";
 import { REDACTED_VISITOR_TEXT, redactLeadReason, redactVisitorText } from "./guard.js";
 import { scrapePractice } from "./scrape.js";
 import { requireUser, rpc } from "./supabase.js";
+import { referralMetadata } from "../src/lib/referral.js";
 
 type Headers = Record<string, string | string[] | undefined>;
 
@@ -139,6 +140,7 @@ export async function handleCheckout(env: Env, req: RequestContext): Promise<Api
   }
 
   const origin = requestOrigin(req.headers);
+  const referral = referralMetadata(req.body.referralCandidate);
   const checkout = await stripe.checkout.sessions.create({
     mode: "subscription",
     customer: customerId,
@@ -147,9 +149,9 @@ export async function handleCheckout(env: Env, req: RequestContext): Promise<Api
     subscription_data: {
       trial_period_days: 14,
       description: `${clinic.name} — DGTL location`,
-      metadata: { clinic_id: String(clinic.clinic_id) },
+      metadata: { clinic_id: String(clinic.clinic_id), ...referral },
     },
-    metadata: { clinic_id: String(clinic.clinic_id) },
+    metadata: { clinic_id: String(clinic.clinic_id), ...referral },
     success_url: `${origin}/billing/success?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${origin}/dashboard?checkout=cancelled`,
     billing_address_collection: "auto",
