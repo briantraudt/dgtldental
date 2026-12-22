@@ -58,7 +58,7 @@ const MobileMenu = () => {
           </SheetHeader>
           <nav className="space-y-1">
             <AccountLinks layout="stack" onNavigate={() => setIsOpen(false)} />
-            <a href="/ask" onClick={() => setIsOpen(false)} className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-foreground hover:bg-secondary transition-colors">Dental Q&A</a>
+            <a href="/dental-website-assistant.html" onClick={() => setIsOpen(false)} className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-foreground hover:bg-secondary transition-colors">Product demo</a>
             {menuItems.map((item) => (
               <button
                 key={item.id}
@@ -84,7 +84,7 @@ const MobileMenu = () => {
           </DialogHeader>
           <div className="space-y-5 pt-2">
             <p className="text-[15px] text-foreground/80 leading-relaxed text-center">
-              We build AI-powered Virtual Front Desks that answer patient questions around the clock. With <span className="text-foreground font-medium">over 50,000 questions answered</span> for practices nationwide, we help reduce phone interruptions while giving your patients instant, helpful responses.
+              DGTL Dental is a website FAQ and callback assistant for dental practices. It helps visitors find routine office information based on practice-provided details.
             </p>
             <div className="pt-4 text-center text-xs text-primary">
               DGTL Dental is <a href="https://goodbusinesshq.com" target="_blank" rel="noopener noreferrer" className="font-bold hover:text-primary/80 transition-colors">a Good Business</a>
@@ -106,13 +106,13 @@ const MobileMenu = () => {
             <div className="text-center">
               <div className="inline-flex items-baseline gap-1">
                 <span className="text-5xl font-light tracking-tight text-foreground">$99</span>
-                <span className="text-muted-foreground text-lg">/mo</span>
+                <span className="text-muted-foreground text-lg">/location/mo</span>
               </div>
             </div>
             <div className="border-t border-border pt-6">
               <ul className="space-y-4">
                 {[
-                  '14-day free trial',
+                  '14-day free trial (card required)',
                   'No setup fee',
                   'Cancel anytime'
                 ].map((item, i) => (
