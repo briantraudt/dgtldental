@@ -279,7 +279,7 @@ export default function Dashboard() {
 
   async function previewChat() {
     try {
-      const result = await api<{ reply: string }>("/api/widget/preview-chat", { message: previewQuestion });
+      const result = await api<{ reply: string }>("/api/self-service", { action: "preview-chat", message: previewQuestion });
       setPreviewReply(result.reply);
     } catch (err) {
       setInstallNote(err instanceof Error ? err.message : "Preview failed.");
@@ -288,7 +288,7 @@ export default function Dashboard() {
 
   async function checkInstall() {
     try {
-      const result = await api<{ installed: boolean }>("/api/widget/install-check", {});
+      const result = await api<{ installed: boolean }>("/api/self-service", { action: "install-check" });
       setInstallNote(result.installed ? "The chat script was found on your website." : "The chat script was not found on your website yet.");
     } catch (err) {
       setInstallNote(err instanceof Error ? err.message : "Could not check the website.");
@@ -312,7 +312,7 @@ export default function Dashboard() {
 
   async function sendReminder() {
     try {
-      const result = await api<{ email: string }>("/api/setup-reminder", {});
+      const result = await api<{ email: string }>("/api/self-service", { action: "setup-reminder" });
       setInstallNote(result.email === "sent" ? "Setup reminder emailed." : "Could not email the reminder.");
     } catch (err) {
       setInstallNote(err instanceof Error ? err.message : "Could not email the reminder.");

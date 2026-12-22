@@ -15,7 +15,7 @@ import { officeIssues } from "../src/lib/office-fields.js";
 import { answerEducation } from "./education.js";
 import { fail, type ApiResult, type Env } from "./env.js";
 import { REDACTED_VISITOR_TEXT, redactLeadReason, redactVisitorText } from "./guard.js";
-import { scrapePractice } from "./scrape.js";
+import { scrapePractice, fetchPublicHtml } from "./scrape.js";
 import { requireUser, rpc } from "./supabase.js";
 
 type Headers = Record<string, string | string[] | undefined>;
@@ -319,8 +319,8 @@ export async function handleInstallCheck(env: Env, req: RequestContext): Promise
   const clinic = data as { clinic_id: string; website_url: string | null };
   if (!clinic.website_url) return fail(400, "Add your website first.");
   try {
-    const page = await fetch(clinic.website_url, { signal: AbortSignal.timeout(8000) });
-    const html = (await page.text()).slice(0, 400_000);
+    if (!(await allowRate(env, `install-check:${session.user.id}`, 12, 3600))) return fail(429, "Please try again later.");
+    const html = await fetchPublicHtml(clinic.website_url);
     const found = html.includes(clinic.clinic_id) && html.includes("widget.js");
     return { status: 200, body: { installed: found } };
   } catch {
@@ -446,6 +446,7 @@ export async function handleUnsubscribeNudges(env: Env, req: RequestContext): Pr
 export async function handleSetupReminder(env: Env, req: RequestContext): Promise<ApiResult> {
   const session = await requireUser(env, header(req.headers, "authorization"));
   if (!session) return fail(401, "Please log in again.");
+  if (!(await allowRate(env, `setup-reminder:${session.user.id}`, 3, 3600))) return fail(429, "Please try again later.");
   const { data, error } = await session.db.from("clinics").select("*").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (error || !data) return fail(404, "No practice found.");
   const clinic = data as { name: string; email: string; phone: string; address: string; office_hours: string; services_offered: string[] | null };

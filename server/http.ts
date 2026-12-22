@@ -104,6 +104,16 @@ export function webhookRoute() {
   };
 }
 
+export const selfServiceRoute = jsonRoute(async (env, req) => {
+  switch (req.body.action) {
+    case "preview-chat": return handlePreviewChat(env, req);
+    case "install-check": return handleInstallCheck(env, req);
+    case "setup-reminder": return handleSetupReminder(env, req);
+    default: return { status: 400, body: { error: "Unknown action." } };
+  }
+});
+
+
 export const routes = {
   "/api/checkout": jsonRoute(handleCheckout),
   "/api/portal": jsonRoute(handlePortal),
@@ -116,7 +126,9 @@ export const routes = {
   "/api/widget/preview-chat": jsonRoute(handlePreviewChat),
   "/api/widget/install-check": jsonRoute(handleInstallCheck),
   "/api/setup-reminder": jsonRoute(handleSetupReminder),
+  "/api/self-service": selfServiceRoute,
   "/api/nudges/unsubscribe": jsonRoute(handleUnsubscribeNudges),
   "/api/cron/setup-reminders": cronRoute(),
   "/api/ask": jsonRoute(handleAsk),
 };
+

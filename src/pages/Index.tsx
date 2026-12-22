@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import GuidedChat from '@/components/landing/GuidedChat';
+import ProductExperience from '@/components/landing/ProductExperience';
 import { trackPageView } from '@/lib/tracking';
 
 const Index = () => {
@@ -7,7 +7,7 @@ const Index = () => {
     trackPageView('/');
   }, []);
 
-  return <GuidedChat />;
+  return <ProductExperience />;
 };
 
 export default Index;

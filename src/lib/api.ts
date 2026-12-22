@@ -11,7 +11,8 @@ export async function api<T = Record<string, unknown>>(path: string, body?: unkn
     },
     body: JSON.stringify(body ?? {}),
   });
-  const json = await response.json().catch(() => ({}));
+  const json = await response.json().catch(() => null);
+  if (!json || typeof json !== "object") throw new Error("The service returned an unexpected response. Please try again.");
   if (!response.ok) {
     throw new Error(json.error || "Request failed");
   }

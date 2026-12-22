@@ -609,3 +609,7 @@ function decode(value: string): string {
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">");
 }
+
+export function fetchPublicHtml(raw: string): Promise<string> {
+  return fetchHtml(validatePublicHttpUrl(raw));
+}
