@@ -404,7 +404,7 @@ const GuidedChat = () => {
             content: (
               <TypewriterText 
                 text={`Hi, thanks for stopping by!
-We create AI-powered Virtual Front Desks for dental practices to help you save time and money while providing a better patient experience.`}
+We create website FAQ and callback assistants for dental practices, designed to help visitors find routine office information.`}
                 onComplete={() => setTimeout(() => setState('ask_dental'), 2000)}
               />
             )
@@ -433,7 +433,7 @@ We create AI-powered Virtual Front Desks for dental practices to help you save t
             type: 'question', 
             content: (
               <TypewriterText 
-                text="No worries! Would you still like to try out our Virtual Front Desk? You can ask it any dental or office-related question to see how it works."
+                text="No worries! Would you still like to try out our Virtual Front Desk? Choose a routine office question to see a scripted example."
                 onComplete={() => setIsTypingComplete(true)}
               />
             )
@@ -445,7 +445,7 @@ We create AI-powered Virtual Front Desks for dental practices to help you save t
             type: 'explanation', 
             content: (
               <TypewriterText 
-                text="Great — go ahead and ask any dental question below to see it in action!"
+                text="Great — choose an example office question below to see the assistant's intended experience."
                 onComplete={() => setState('show_demo')}
               />
             )
@@ -484,8 +484,8 @@ We create AI-powered Virtual Front Desks for dental practices to help you save t
             content: (
               <TypewriterText 
                 text={`Great — we're excited to show you this!
-Here's a quick demo of what your patients would experience.
-In the box below, ask any dental or office-related question.`}
+Here's a scripted example of the website experience for a fictional dental office.
+Choose a routine office question below.`}
                 onComplete={() => setState('show_demo')}
               />
             )
@@ -504,8 +504,8 @@ In the box below, ask any dental or office-related question.`}
             type: 'explanation', 
             content: (
               <TypewriterText 
-                text={`Pretty cool, right? That's what your patients get — instant, helpful answers 24/7 while your front desk focuses on patients in the office.
-It can answer any dental question, connect to your scheduling system for online booking, provide directions to your office, answer insurance questions — really anything you want to tell patients.`}
+                text={`DGTL Dental is designed to answer routine office questions from information your practice provides, such as hours, services and directions. It can also offer a callback request for your front desk.
+It doesn't provide clinical advice, confirm insurance benefits or book appointments.`}
                 onComplete={() => setState('show_install')}
               />
             )
@@ -517,8 +517,8 @@ It can answer any dental question, connect to your scheduling system for online 
             type: 'explanation', 
             content: (
               <TypewriterText 
-                text={`You install it yourself in a few minutes. We give you one line of code to paste on your site.
-It is $99/month per location, with a 14-day free trial and no setup fee. Cancel anytime.`}
+                text={`Configure your practice details and add the provided code to your website when you're ready.
+It is $99/month per location, with a 14-day free trial, card required, and no setup fee. Cancel anytime.`}
                 onComplete={() => setState('ask_setup')}
               />
             )
