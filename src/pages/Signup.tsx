@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,8 @@ import { FIELD_LIMITS } from "../../server/field-limits.ts";
 import { Label } from "@/components/ui/label";
 import { supabase, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/integrations/supabase/client";
 import { api } from "@/lib/api";
+import { trackSignupFunnel } from "@/lib/tracking";
+import type { SignupFunnelEvent } from "@/lib/signup-funnel";
 
 const checkoutComingSoon = import.meta.env.VITE_CHECKOUT_MODE === "coming_soon";
 
@@ -16,6 +18,8 @@ export default function Signup() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => { void trackSignupFunnel("signup_view"); }, []);
+
   function set(key: keyof typeof form, value: string) {
     setForm((current) => ({ ...current, [key]: value }));
   }
@@ -24,6 +28,8 @@ export default function Signup() {
     event.preventDefault();
     setBusy(true);
     setError("");
+    void trackSignupFunnel("signup_submit");
+    let failureStage: SignupFunnelEvent = "signup_registration_failed";
     try {
       const response = await fetch(`${SUPABASE_URL}/functions/v1/register-practice`, {
         method: "POST",
@@ -37,19 +43,27 @@ export default function Signup() {
       const created = await response.json();
       if (!response.ok) throw new Error(created.error || "Could not create the account.");
 
+      void trackSignupFunnel("signup_registration_created");
+      failureStage = "signup_signin_failed";
       const signedIn = await supabase.auth.signInWithPassword({ email: form.email.trim(), password: form.password });
       if (signedIn.error) throw signedIn.error;
 
-      const checkout = await api<{ url?: string; alreadyActive?: boolean; comingSoon?: boolean }>("/api/checkout", { clinicId: created.clinicId });
+      failureStage = "signup_checkout_failed";
+      void trackSignupFunnel("signup_checkout_started");
+      const checkout = await api<{ url?: string; alreadyActive?: boolean; comingSoon?: boolean; needsBilling?: boolean }>("/api/checkout", { clinicId: created.clinicId });
       if (checkout.comingSoon) {
+        failureStage = "signup_checkout_unavailable";
         throw new Error("Paid signup is not open yet. Email hello@dgtldental.com and we will set your office up.");
       }
       if (checkout.url) {
+        await trackSignupFunnel("signup_checkout_redirect");
         window.location.href = checkout.url;
         return;
       }
+      await trackSignupFunnel(checkout.alreadyActive ? "signup_already_active" : checkout.needsBilling ? "signup_checkout_billing_required" : "signup_checkout_missing_url");
       navigate("/onboarding");
     } catch (err) {
+      void trackSignupFunnel(failureStage);
       setError(err instanceof Error ? err.message : "Could not start the trial.");
       setBusy(false);
     }
