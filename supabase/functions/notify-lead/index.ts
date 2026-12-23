@@ -50,18 +50,23 @@ serve(async (req) => {
     const resendKey = Deno.env.get("RESEND_API_KEY");
     if (!resendKey) throw new Error("RESEND_API_KEY is not set");
 
-    const emailResponse = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${resendKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: "DGTL Dental <noreply@goodbusinesshq.com>",
-        to: [clinic.email],
-        ...callbackNotification,
-      }),
-    });
+    let emailResponse;
+    try {
+      emailResponse = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: "DGTL Dental <noreply@goodbusinesshq.com>",
+          to: [clinic.email],
+          ...callbackNotification,
+        }),
+      });
+    } catch {
+      throw new Error("Email provider request failed");
+    }
 
     if (!emailResponse.ok) {
       throw new Error(`Email provider returned ${emailResponse.status}`);
