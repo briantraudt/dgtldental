@@ -16,8 +16,12 @@ function clean(value: string | undefined): string {
 }
 
 export function readEnv(source: Record<string, string | undefined> = process.env): Env {
+  const supabaseUrl = clean(source.SUPABASE_URL || source.VITE_SUPABASE_URL);
+  if (!supabaseUrl || supabaseUrl.includes("qqshsywezmoxyzyytvnp") || clean(source.STRIPE_ALLOW_LIVE) === "true") {
+    throw new Error("QA environment is not isolated.");
+  }
   return {
-    supabaseUrl: clean(source.SUPABASE_URL || source.VITE_SUPABASE_URL) || "https://qqshsywezmoxyzyytvnp.supabase.co",
+    supabaseUrl,
     supabaseAnonKey: clean(source.SUPABASE_ANON_KEY || source.VITE_SUPABASE_PUBLISHABLE_KEY),
     billingSecret: source.BILLING_WRITER_SECRET || "",
     stripeSecretKey: source.STRIPE_SECRET_KEY || "",

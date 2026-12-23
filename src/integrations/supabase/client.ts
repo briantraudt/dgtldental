@@ -1,11 +1,11 @@
-// The deployment must explicitly select its Supabase project; preview builds must not hard-code production.
+// QA deploy: require an explicitly configured non-production Supabase project.
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 
 export const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 export const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
-if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
+if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY || SUPABASE_URL.includes("qqshsywezmoxyzyytvnp")) {
   throw new Error("DGTL database is not configured for this deployment.");
 }
 
