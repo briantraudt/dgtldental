@@ -10,7 +10,7 @@ import "./ProductExperience.css";
 const topics = [
   { label: "Office hours", question: "Hi! Are you open on Saturdays?", answer: "We're open Monday–Friday, 8 AM–5 PM. We're closed on weekends." },
   { label: "Pay a bill", question: "How can I pay my bill?", answer: "Use your practice's secure billing page, if available, or call the office. Please don't share card details in chat." },
-  { label: "Dental question", question: "What happens during a routine cleaning?", answer: "A hygienist typically removes plaque and tartar, then polishes your teeth. Your dental team can explain what to expect." },
+  { label: "New patients", question: "Are you accepting new patients?", answer: "Please contact the office to confirm availability. I can help you request a callback." },
   { label: "Request callback", question: "Can someone call me tomorrow?", answer: "Of course. I can help you request a callback from the office." },
 ] as const;
 
@@ -138,7 +138,7 @@ export default function ProductExperience() {
           <div className="hero-copy">
             <p className="hero-kicker">AI website assistant for dental practices</p>
             <h1 id="hero-title">Your front desk.<br /><em>Always on.</em></h1>
-            <p className="hero-description">Answer patient questions and capture callback requests, even after hours.</p>
+            <p className="hero-description">Answer routine office questions and capture callback requests, even after hours.</p>
             <div className="hero-actions">
               <Link to={signupHref} className="button primary" onClick={trackTrialClick}>{signupLabel}<Arrow /></Link>
               <a className="demo-link" href="#product">Try the demo <Arrow down /></a>
@@ -148,7 +148,7 @@ export default function ProductExperience() {
           <ConversationDemo />
         </section>
         <section className="benefits frame" aria-label="What DGTL does">
-          <div className="benefit"><h3>Answers.</h3><p>Hours, directions, insurance and everyday patient questions.</p></div>
+          <div className="benefit"><h3>Answers.</h3><p>Hours, directions, insurance and other routine office information.</p></div>
           <div className="benefit"><h3>Callbacks.</h3><p>Capture patient requests for your office to follow up.</p></div>
           <div className="benefit"><h3>Office knowledge.</h3><p>Review and manage the practice information your assistant uses.</p></div>
         </section>
@@ -173,7 +173,7 @@ export default function ProductExperience() {
       </main>
       <footer className="frame site-footer">
         <Link to="/" className="brand" aria-label="DGTL homepage"><img src={logo} alt="DGTL" /></Link>
-        <nav aria-label="Footer"><Link to="/ask">Dental Q&amp;A</Link><a href="mailto:hello@dgtldental.com">Contact</a><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link>{!session ? <Link to="/login">Log in</Link> : <button type="button" onClick={logout}>Log out</button>}</nav>
+        <nav aria-label="Footer"><a href="/dental-website-assistant.html">Website assistant</a><a href="mailto:hello@dgtldental.com">Contact</a><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link>{!session ? <Link to="/login">Log in</Link> : <button type="button" onClick={logout}>Log out</button>}</nav>
       </footer>
     </div>
   );
