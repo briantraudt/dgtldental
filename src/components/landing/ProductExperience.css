@@ -35,6 +35,7 @@
 .dgtl-home .brand img{width:126px;height:auto}
 .dgtl-home .desktop-nav,.dgtl-home .header-actions{display:flex;align-items:center;gap:30px}
 .dgtl-home .desktop-nav a,.dgtl-home .login-link{font-size:14px;font-weight:700;color:var(--muted);white-space:nowrap}
+.dgtl-home .login-link{display:inline-flex;align-items:center;min-height:44px}
 .dgtl-home .desktop-nav a:hover,.dgtl-home .login-link:hover{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
 .dgtl-home .button{display:inline-flex;align-items:center;justify-content:center;gap:12px;padding:13px 22px;min-height:52px;border-radius:9px;font-weight:700;font-size:16px;line-height:1.25;white-space:nowrap;transition:background .18s ease}
 .dgtl-home .primary{color:white;background:var(--navy)}
@@ -62,6 +63,7 @@
 .dgtl-home .demo-online{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--green);margin-top:4px;white-space:nowrap}
 .dgtl-home .demo-online i,.dgtl-home .office-ready i{width:7px;height:7px}
 .dgtl-home .demo-label{border:1px solid var(--line);padding:5px 9px;border-radius:100px;color:var(--muted);font-size:11px;white-space:nowrap}
+.dgtl-home .demo-label-short{display:none}
 .dgtl-home .demo-conversation{background:var(--pale);padding:18px 24px 22px;display:flex;flex-direction:column;gap:14px;min-height:242px}
 .dgtl-home .demo-context{display:flex;justify-content:center;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
 .dgtl-home .demo-message{padding:12px 15px 14px;max-width:89%;border-radius:15px;font-size:15px;line-height:1.45;overflow-wrap:anywhere}
@@ -202,7 +204,10 @@
   .dgtl-home .header-trial{padding-inline:10px}
   .dgtl-home .hero h1{font-size:36px}
   .dgtl-home .hero-actions{gap:10px}
-  .dgtl-home .hero-actions .primary{padding-inline:13px}
+  .dgtl-home .hero-actions .primary{padding-inline:13px;width:100%}
+  .dgtl-home .hero-actions .demo-link{display:none}
+  .dgtl-home .demo-label-full{display:none}
+  .dgtl-home .demo-label-short{display:inline}
   .dgtl-home .demo-identity h2{font-size:14px}
   .dgtl-home .demo-label{font-size:10px}
 }
