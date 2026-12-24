@@ -76,7 +76,7 @@
 .dgtl-home .availability strong,.dgtl-home .availability>div>div>span{display:block;line-height:1.35}
 .dgtl-home .availability strong{font-size:13px;font-weight:700}
 .dgtl-home .availability>div>div>span{font-size:11px;margin-top:2px;color:#dce4e9}
-.dgtl-home .availability-dgtl>div>span{color:#4f6f61}
+.dgtl-home .availability>.availability-dgtl>div>span{color:#4f6f61}
 .dgtl-home .demo-conversation{padding:0 24px;display:flex;flex-direction:column;background:#fff;min-height:0}
 .dgtl-home .demo-message{padding-block:18px;font-size:16px;line-height:1.48;overflow-wrap:anywhere;min-width:0}
 .dgtl-home .message-speaker{display:flex;align-items:center;gap:7px;font-weight:700;font-size:11px;color:var(--muted);margin-bottom:8px}
