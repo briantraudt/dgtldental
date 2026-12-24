@@ -2,7 +2,7 @@ import { AppShell, DraftBanner } from "@/components/AppShell";
 
 export default function Privacy() {
   return (
-    <AppShell wide>
+    <AppShell document>
       <DraftBanner />
       <h1 className="text-3xl font-light tracking-tight">Privacy Policy</h1>
       <p className="mt-2 text-sm text-muted-foreground">Draft · Good Business HQ LLC · DGTL Dental · Last updated December 7, 2026</p>
@@ -37,3 +37,4 @@ export default function Privacy() {
     </AppShell>
   );
 }
+

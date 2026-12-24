@@ -24,7 +24,7 @@ function Arrow({ down = false }: { down?: boolean }) {
   return <span aria-hidden="true" className={down ? "dgtl-arrow dgtl-arrow-down" : "dgtl-arrow"} />;
 }
 
-function ConversationDemo() {
+export function ConversationDemo() {
   const [index, setIndex] = useState(0);
   const topic = topics[index];
   return (
