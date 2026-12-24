@@ -366,9 +366,9 @@ export default function Onboarding() {
       <div className="mt-4">
         <CoverageMeter input={{ ...draft, profile }} />
       </div>
-      <div className="mt-4 flex flex-wrap gap-2 text-sm">
+      <div className="dgtl-wizard-nav mt-4 flex flex-wrap gap-1 text-sm">
         {WIZARD_STEPS.map((label, index) => (
-          <button key={label} type="button" onClick={() => moveStep(index)} className={step === index ? "font-medium text-foreground" : "text-muted-foreground"}>
+          <button key={label} type="button" aria-current={step === index ? "step" : undefined} onClick={() => moveStep(index)} className={step === index ? "font-medium text-foreground" : "text-muted-foreground"}>
             {index + 1}. {label}
           </button>
         ))}
@@ -461,7 +461,7 @@ export default function Onboarding() {
           {!issueFor(issues, "hours") && found.hours && <p className="text-xs text-muted-foreground">Found on your site — please check</p>}
         </div>
       </form>
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur">
+      <div className="dgtl-actionbar fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background">
         <div className="max-w-xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <p className={`text-sm ${error ? "text-destructive" : "text-muted-foreground"}`} role="status">
             {error || (saved ? "Saved" : dirty ? "Saving…" : "Review the details, then save.")}
@@ -544,3 +544,4 @@ type FieldProps = {
   error?: string;
   hint?: boolean;
 };
+

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
+import logo from '@/assets/dgtl-logo.png';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -8,7 +9,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
 import {
-  Users, MessageSquare, Eye, TrendingUp, LogOut, ExternalLink, ArrowUpRight, Trash2
+  Users, MessageSquare, Eye, TrendingUp, ExternalLink, ArrowUpRight, Trash2
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
@@ -174,24 +175,24 @@ const AdminDashboard = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-muted flex items-center justify-center">
+      <div className="dgtl-app dgtl-admin min-h-screen bg-muted flex items-center justify-center">
         <p className="text-muted-foreground">Loading dashboard...</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-muted overflow-auto">
+    <div className="dgtl-app dgtl-admin">
       {/* Header */}
       <header className="bg-background border-b border-border sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
-          <h1 className="text-xl font-bold text-foreground">DGTL Admin</h1>
+        <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-3"><Link to="/" aria-label="DGTL homepage"><img src={logo} alt="DGTL" className="w-24 max-w-full" /></Link><h1 className="dgtl-admin-title font-bold text-foreground">Admin</h1></div>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={fetchAllData}>
               Refresh
             </Button>
             <Button variant="ghost" size="sm" onClick={handleLogout}>
-              <LogOut className="w-4 h-4 mr-1" /> Logout
+              Log out
             </Button>
           </div>
         </div>
@@ -199,7 +200,7 @@ const AdminDashboard = () => {
 
       <main className="max-w-7xl mx-auto px-4 py-6 space-y-6">
         {/* Stat Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="dgtl-admin-metrics grid grid-cols-2 md:grid-cols-4">
           <Card>
             <CardContent className="pt-6">
               <div className="flex items-center gap-3">
@@ -256,7 +257,7 @@ const AdminDashboard = () => {
 
         {/* Tabs */}
         <Tabs defaultValue="leads" className="space-y-4">
-          <TabsList className="grid w-full grid-cols-5">
+          <TabsList className="w-full">
             <TabsTrigger value="leads">Leads</TabsTrigger>
             <TabsTrigger value="events">Events</TabsTrigger>
             <TabsTrigger value="traffic">Traffic</TabsTrigger>
@@ -552,7 +553,7 @@ const AdminDashboard = () => {
 
         {/* GA Link */}
         <Card>
-          <CardContent className="pt-6 flex items-center justify-between">
+          <CardContent className="pt-6 flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="font-medium">Google Analytics</p>
               <p className="text-sm text-muted-foreground">For detailed traffic analytics, visit your GA dashboard</p>
@@ -570,3 +571,4 @@ const AdminDashboard = () => {
 };
 
 export default AdminDashboard;
+

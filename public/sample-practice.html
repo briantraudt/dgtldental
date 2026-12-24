@@ -21,13 +21,18 @@
       }
     </script>
     <style>
-      body { font-family: Georgia, serif; margin: 0; color: #1f2933; background: #f7f4ef; }
-      header, main { max-width: 720px; margin: 0 auto; padding: 32px 20px; }
-      header { background: #243056; color: white; max-width: none; }
-      header div { max-width: 720px; margin: 0 auto; }
-      h1 { font-weight: 500; margin: 0 0 8px; }
-      section { background: white; border-radius: 12px; padding: 20px; margin: 16px 0; }
-      a { color: #243056; }
+      @font-face { font-family: "DGTL Sans"; src: url("/fonts/dgtl-sans-regular.ttf") format("truetype"); font-display: swap; font-weight: 400; }
+      @font-face { font-family: "DGTL Sans"; src: url("/fonts/dgtl-sans-bold.ttf") format("truetype"); font-display: swap; font-weight: 700; }
+      * { box-sizing: border-box; }
+      body { font-family: "DGTL Sans", Arial, sans-serif; margin: 0; color: #1b3043; background: #fff; line-height: 1.6; }
+      header, main { padding: 32px 20px; }
+      header { background: #20374f; color: white; border-top: 4px solid #8fb7a8; }
+      header div, main { max-width: 780px; margin: 0 auto; }
+      h1 { font-weight: 700; font-size: clamp(32px, 6vw, 48px); letter-spacing: -.04em; line-height: 1.08; margin: 0 0 8px; }
+      h2 { font-size: 22px; letter-spacing: -.025em; margin: 0 0 10px; }
+      section { border-top: 1px solid #cdd5d8; padding: 20px 0; margin: 0; }
+      section p { margin: 8px 0; }
+      a { color: #316951; }
     </style>
   </head>
   <body>
@@ -75,3 +80,4 @@
     </main>
   </body>
 </html>
+
