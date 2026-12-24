@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowDown, ArrowRight, Check, Clock3, MessageCircle, PhoneCall, CreditCard, ClipboardList, Settings2, Code2, CircleHelp } from "lucide-react";
 import logo from "@/assets/dgtl-logo.png";
 import toothIcon from "@/assets/tooth-icon.png";
 import { useSession } from "@/lib/account";
@@ -9,10 +8,10 @@ import { trackEvent } from "@/lib/tracking";
 import "./ProductExperience.css";
 
 const topics = [
-  { label: "Office hours", icon: Clock3, question: "Hi! Are you open on Saturdays?", answer: "We're open Monday–Friday, 8 AM–5 PM. We're closed on weekends." },
-  { label: "Pay a bill", icon: CreditCard, question: "How can I pay my bill?", answer: "Use your practice's secure billing page, if available, or call the office. Please don't share card details in chat." },
-  { label: "Dental question", icon: CircleHelp, question: "What happens during a routine cleaning?", answer: "A hygienist typically removes plaque and tartar, then polishes your teeth. Your dental team can explain what to expect." },
-  { label: "Request callback", icon: PhoneCall, question: "Can someone call me tomorrow?", answer: "Of course. I can help you request a callback from the office." },
+  { label: "Office hours", question: "Hi! Are you open on Saturdays?", answer: "We're open Monday–Friday, 8 AM–5 PM. We're closed on weekends." },
+  { label: "Pay a bill", question: "How can I pay my bill?", answer: "Use your practice's secure billing page, if available, or call the office. Please don't share card details in chat." },
+  { label: "Dental question", question: "What happens during a routine cleaning?", answer: "A hygienist typically removes plaque and tartar, then polishes your teeth. Your dental team can explain what to expect." },
+  { label: "Request callback", question: "Can someone call me tomorrow?", answer: "Of course. I can help you request a callback from the office." },
 ] as const;
 
 const requests = [
@@ -21,6 +20,10 @@ const requests = [
   { title: "Insurance question", time: "4:34 PM" },
 ];
 
+function Arrow({ down = false }: { down?: boolean }) {
+  return <span aria-hidden="true" className={down ? "dgtl-arrow dgtl-arrow-down" : "dgtl-arrow"} />;
+}
+
 function ConversationDemo() {
   const [index, setIndex] = useState(0);
   const topic = topics[index];
@@ -28,32 +31,35 @@ function ConversationDemo() {
     <section className="patient-demo" id="product" aria-labelledby="demo-title">
       <div className="demo-top">
         <div className="demo-identity">
-          <div className="demo-avatar"><img src={toothIcon} alt="" /></div>
-          <div><h2 id="demo-title">Sample Practice</h2><span className="demo-online"><i />Assistant online</span></div>
+          <img className="demo-mark" src={toothIcon} alt="" />
+          <div><h2 id="demo-title">Sample Practice</h2><p>Patient front desk</p></div>
         </div>
-        <span className="demo-label"><span className="demo-label-full">Interactive demo</span><span className="demo-label-short">Demo</span></span>
+        <span className="demo-label">Interactive demo</span>
+      </div>
+      <div className="availability">
+        <div className="availability-office"><span className="availability-dot" aria-hidden="true" /><div><strong>Office closed</strong><span>7:42 PM</span></div></div>
+        <div className="availability-dgtl"><span className="availability-dot" aria-hidden="true" /><div><strong>DGTL available</strong><span>After hours</span></div></div>
       </div>
       <div className="demo-conversation" role="region" aria-label="Sample conversation" aria-live="polite">
-        <div className="demo-context"><Clock3 size={14} aria-hidden="true" /> 7:42 PM · Office closed</div>
         <div className="demo-message patient-message">
-          <span className="message-speaker">Patient</span>
+          <div className="message-speaker"><span>Patient</span><time dateTime="19:42">7:42 PM</time></div>
           <p>{topic.question}</p>
         </div>
         <div className="demo-message assistant-message">
-          <span className="message-speaker"><img src={toothIcon} alt="" /> DGTL</span>
+          <div className="message-speaker"><img src={toothIcon} alt="" /><span>DGTL</span><span className="answer-status">Replied</span></div>
           <p>{topic.answer}</p>
         </div>
       </div>
       <div className="demo-controls">
         <p>Try a patient question</p>
         <div className="demo-topics" aria-label="Select a sample question">
-          {topics.map(({ label, icon: Icon }, i) => (
+          {topics.map(({ label }, i) => (
             <button type="button" key={label} aria-pressed={i === index} onClick={() => setIndex(i)}>
-              <Icon size={17} strokeWidth={1.8} aria-hidden="true" /><span>{label}</span>
+              <span>{label}</span><Arrow />
             </button>
           ))}
         </div>
-        <small>Scripted example · No personal information collected</small>
+        <small>Scripted example. No personal information collected.</small>
       </div>
     </section>
   );
@@ -64,30 +70,31 @@ function OfficePreview() {
   return (
     <section className="office-section" id="office" aria-labelledby="office-heading">
       <div className="office-copy">
-        <h2 id="office-heading">Your office.<br />Your control.</h2>
+        <h2 id="office-heading">Your office.<br /> Your control.</h2>
         <p>See who needs a follow-up and keep your assistant's answers aligned with your practice.</p>
-        <div className="office-list">
-          <span><Check size={17} /> Review callback requests</span>
-          <span><Check size={17} /> Update your office information</span>
-          <span><Check size={17} /> Verify your website installation</span>
-        </div>
+        <ul className="office-list">
+          <li>Review callback requests</li>
+          <li>Update your office information</li>
+          <li>Verify your website installation</li>
+        </ul>
       </div>
       <div className="office-preview" aria-label="Example office workspace">
         <div className="office-top">
-          <div><h3>Practice workspace</h3><span>Example activity</span></div>
-          <span className="office-ready"><i /> Ready</span>
+          <div><h3>Practice workspace</h3><span>Sample Practice</span></div>
+          <span className="office-ready"><i aria-hidden="true" /> Ready</span>
         </div>
-        <div className="office-metrics">
+        <div className="office-metrics" aria-label="Example activity">
           <div><span>Conversations</span><strong>24</strong></div>
           <div><span>Callbacks</span><strong>03</strong></div>
         </div>
         <div className="office-tabs" aria-label="Choose workspace view">
-          <button type="button" aria-pressed={view === "requests"} onClick={() => setView("requests")}><ClipboardList size={16} /> Callbacks</button>
-          <button type="button" aria-pressed={view === "information"} onClick={() => setView("information")}><Settings2 size={16} /> Office info</button>
+          <button type="button" aria-pressed={view === "requests"} onClick={() => setView("requests")}>Callbacks</button>
+          <button type="button" aria-pressed={view === "information"} onClick={() => setView("information")}>Office info</button>
         </div>
         <div className="office-panel" aria-live="polite">
+          <div className="office-columns"><span>{view === "requests" ? "Request" : "Practice detail"}</span><span>Status</span></div>
           {view === "requests" ? requests.map(({ title, time }) => (
-            <div className="office-row" key={title}><div><strong>{title}</strong><small>{time} · Website inquiry</small></div><span>Follow up</span></div>
+            <div className="office-row" key={title}><div><strong>{title}</strong><small>{time} · Website inquiry</small></div><span className="row-attention">Follow up</span></div>
           )) : (
             <>
               <div className="office-row"><div><strong>Office hours</strong><small>Mon–Fri, 8 AM–5 PM</small></div><span>Reviewed</span></div>
@@ -100,6 +107,12 @@ function OfficePreview() {
     </section>
   );
 }
+
+const steps = [
+  { title: "Review office details", description: "Confirm hours, services and your practice information." },
+  { title: "Add your website widget", description: "Copy your installation snippet or share it with your web team." },
+  { title: "Test and go live", description: "Verify the assistant and callback workflow before using it with patients." },
+];
 
 export default function ProductExperience() {
   const { session, ready } = useSession();
@@ -116,42 +129,45 @@ export default function ProductExperience() {
           <nav className="desktop-nav" aria-label="Main navigation"><a href="#product">Product</a><a href="#how-it-works">How it works</a><a href="#pricing">Pricing</a></nav>
           <nav className="header-actions" aria-label="Account">
             {!session && <Link to="/login" className="login-link">Log in</Link>}
-            <Link className="button primary header-trial" id="account-action" to={signupHref} onClick={trackTrialClick}>{session ? "Dashboard" : "Free trial"}<ArrowRight size={15} aria-hidden="true" /></Link>
+            <Link className="button primary header-trial" id="account-action" to={signupHref} onClick={trackTrialClick}>{session ? "Dashboard" : "Free trial"}<Arrow /></Link>
           </nav>
         </div>
       </header>
       <main id="main">
         <section className="hero frame" aria-labelledby="hero-title">
           <div className="hero-copy">
-            <div className="hero-kicker"><i /> AI website assistant for dental practices</div>
+            <p className="hero-kicker">AI website assistant for dental practices</p>
             <h1 id="hero-title">Your front desk.<br /><em>Always on.</em></h1>
             <p className="hero-description">Answer patient questions and capture callback requests, even after hours.</p>
             <div className="hero-actions">
-              <Link to={signupHref} className="button primary" onClick={trackTrialClick}>{signupLabel}<ArrowRight size={19} aria-hidden="true" /></Link>
-              <a className="demo-link" href="#product">Try the demo <ArrowDown size={15} aria-hidden="true" /></a>
+              <Link to={signupHref} className="button primary" onClick={trackTrialClick}>{signupLabel}<Arrow /></Link>
+              <a className="demo-link" href="#product">Try the demo <Arrow down /></a>
             </div>
-            <p className="hero-terms"><strong>14 days free</strong><span aria-hidden="true">·</span> $99/location per month after trial</p>
+            <p className="hero-terms"><strong>14 days free</strong><span aria-hidden="true">/</span> $99 per location, per month after trial</p>
           </div>
           <ConversationDemo />
         </section>
         <section className="benefits frame" aria-label="What DGTL does">
-          <div className="benefit"><div className="benefit-icon"><MessageCircle aria-hidden="true" /></div><div><h3>Instant answers.</h3><p>Hours, directions, insurance and everyday questions.</p></div></div>
-          <div className="benefit"><div className="benefit-icon"><PhoneCall aria-hidden="true" /></div><div><h3>Never miss an inquiry.</h3><p>Capture callback requests for your office to follow up.</p></div></div>
-          <div className="benefit"><div className="benefit-icon"><Settings2 aria-hidden="true" /></div><div><h3>Built for your practice.</h3><p>Review and manage the information your assistant uses.</p></div></div>
+          <div className="benefit"><h3>Answers.</h3><p>Hours, directions, insurance and everyday patient questions.</p></div>
+          <div className="benefit"><h3>Callbacks.</h3><p>Capture patient requests for your office to follow up.</p></div>
+          <div className="benefit"><h3>Office knowledge.</h3><p>Review and manage the practice information your assistant uses.</p></div>
         </section>
         <div className="office-wrap"><div className="frame"><OfficePreview /></div></div>
         <section className="setup frame" id="how-it-works" aria-labelledby="setup-title">
-          <div className="section-heading"><h2 id="setup-title">From signup to your website.</h2><p>Set up your assistant in three steps.</p></div>
-          <div className="setup-grid">
-            <div className="setup-step"><div className="step-icon"><Settings2 size={24} /></div><h3>Review office details</h3><p>Confirm hours, services and your practice information.</p></div>
-            <div className="setup-step"><div className="step-icon"><Code2 size={24} /></div><h3>Add your website widget</h3><p>Copy your installation snippet or share it with your web team.</p></div>
-            <div className="setup-step"><div className="step-icon"><Check size={24} /></div><h3>Test and go live</h3><p>Verify the assistant and callback workflow before using it with patients.</p></div>
-          </div>
+          <div className="section-heading"><h2 id="setup-title">From signup<br /> to your website.</h2></div>
+          <ol className="setup-grid">
+            {steps.map((step, i) => (
+              <li className="setup-step" key={step.title}>
+                <span className="step-number" aria-hidden="true">0{i + 1}</span>
+                <div><h3>{step.title}</h3><p>{step.description}</p></div>
+              </li>
+            ))}
+          </ol>
         </section>
         <section className="frame pricing-wrap" id="pricing" aria-labelledby="pricing-title">
           <div className="pricing">
-            <div><h2 id="pricing-title">14 days free.</h2><Link className="price-terms" to={signupHref} onClick={trackTrialClick}><strong>$99</strong> <span>/ location / month after trial</span></Link><p className="price-detail">No setup fee. Card required. Cancel before the trial ends.</p></div>
-            <Link className="button pricing-button" to={signupHref} onClick={trackTrialClick}>{signupLabel}<ArrowRight size={19} aria-hidden="true" /></Link>
+            <div className="pricing-offer"><h2 id="pricing-title">14 days free.</h2><p className="price-detail">No setup fee. Card required.<br />Cancel before the trial ends.</p></div>
+            <div className="pricing-rate"><Link className="price-terms" to={signupHref} onClick={trackTrialClick}><strong>$99</strong><span>per location / month<br />after trial</span></Link><Link className="button pricing-button" to={signupHref} onClick={trackTrialClick}>{signupLabel}<Arrow /></Link></div>
           </div>
         </section>
       </main>
