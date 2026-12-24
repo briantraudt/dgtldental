@@ -50,16 +50,16 @@ export default function Login() {
   return (
     <AppShell>
       <h1 className="text-3xl font-light tracking-tight">Log in</h1>
-      <form onSubmit={onSubmit} className="mt-8 space-y-4">
+      <form onSubmit={onSubmit} className="dgtl-auth-form space-y-4">
         <div className="space-y-1.5">
           <Label htmlFor="email">Email</Label>
-          <CountedInput id="email" type="email" required maxLength={FIELD_LIMITS.email} value={email} onChange={(event) => setEmail(event.target.value)} />
+          <CountedInput id="email" type="email" autoComplete="email" required maxLength={FIELD_LIMITS.email} value={email} onChange={(event) => setEmail(event.target.value)} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="password">Password</Label>
-          <CountedInput id="password" type="password" required maxLength={FIELD_LIMITS.password} value={password} onChange={(event) => setPassword(event.target.value)} />
+          <CountedInput id="password" type="password" autoComplete="current-password" required maxLength={FIELD_LIMITS.password} value={password} onChange={(event) => setPassword(event.target.value)} />
         </div>
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
         {resetSent && <p className="text-sm text-primary">Check your email for a link to set a new password.</p>}
         <Button type="submit" className="w-full" disabled={busy}>{busy ? "Logging in…" : "Log in"}</Button>
         <button type="button" onClick={sendReset} className="text-sm text-primary hover:text-primary/80" disabled={busy}>
@@ -72,3 +72,4 @@ export default function Login() {
     </AppShell>
   );
 }
+

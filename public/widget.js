@@ -14,45 +14,47 @@
   }
 
   var colors = {
-    navy: "#243056",
-    ink: "#1c2438",
-    muted: "#5c6578",
-    line: "#e6e8ee",
+    navy: "#20374f",
+    ink: "#1b3043",
+    muted: "#546574",
+    line: "#cdd5d8",
     bg: "#ffffff",
-    soft: "#f4f6fb",
+    soft: "#f4f4ef",
   };
 
   var root = document.createElement("div");
   root.id = "dgtl-widget";
-  root.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:2147483647;font-family:Georgia,'Iowan Old Style',serif;";
+  root.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:2147483647;font-family:Arial,Helvetica,sans-serif;";
   document.body.appendChild(root);
 
   var button = document.createElement("button");
   button.type = "button";
   button.setAttribute("aria-label", "Chat with the office");
   button.textContent = "Chat";
-  button.style.cssText = "background:" + colors.navy + ";color:white;border:0;border-radius:999px;padding:12px 18px;font:600 15px/1 system-ui,sans-serif;box-shadow:0 8px 24px rgba(36,48,86,.25);cursor:pointer;";
+  button.style.cssText = "background:" + colors.navy + ";color:white;border:0;border-radius:0;min-height:46px;padding:12px 18px;font:700 15px/1 Arial,Helvetica,sans-serif;cursor:pointer;";
   root.appendChild(button);
 
   var panel = document.createElement("section");
   panel.hidden = true;
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-label", "Office chat");
-  panel.style.cssText = "position:absolute;right:0;bottom:58px;width:min(360px,calc(100vw - 32px));height:520px;background:white;border:1px solid " + colors.line + ";border-radius:16px;box-shadow:0 16px 50px rgba(20,28,50,.2);flex-direction:column;overflow:hidden;display:none;";
+  panel.style.cssText = "position:absolute;right:0;bottom:0;width:min(380px,calc(100vw - 32px));height:520px;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);background:white;box-sizing:border-box;border:1px solid " + colors.line + ";border-radius:0;border-top:4px solid #8fb7a8;flex-direction:column;overflow:hidden;display:none;";
   root.appendChild(panel);
 
   var header = document.createElement("div");
   header.style.cssText = "background:" + colors.navy + ";color:white;padding:14px 14px 12px;";
-  header.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong class="dgtl-name" style="font-family:system-ui,sans-serif;font-size:15px">Office chat</strong><button type="button" aria-label="Close chat" style="background:transparent;color:white;border:0;font-size:20px;cursor:pointer;line-height:1">×</button></div><p style="margin:8px 0 0;font:12px/1.4 system-ui,sans-serif;opacity:.9">Not dental advice. Call us about your health, and please don\'t share health details here. In an emergency, call 911.</p>';
+  header.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong class="dgtl-name" style="font-family:Arial,Helvetica,sans-serif;font-size:16px">Office chat</strong><button type="button" aria-label="Close chat" style="background:transparent;color:white;border:0;font-size:22px;min-width:44px;min-height:44px;cursor:pointer;line-height:1">×</button></div><p style="margin:8px 0 0;font:12px/1.4 system-ui,sans-serif;opacity:.9">Not dental advice. Call us about your health, and please don\'t share health details here. In an emergency, call 911.</p>';
   panel.appendChild(header);
 
   var log = document.createElement("div");
-  log.style.cssText = "flex:1;overflow:auto;padding:12px;background:" + colors.soft + ";display:flex;flex-direction:column;gap:8px;";
+  log.style.cssText = "flex:1;min-height:0;overflow:auto;padding:0 14px;background:white;display:flex;flex-direction:column;gap:0;";
+  log.setAttribute("role", "log");
+  log.setAttribute("aria-live", "polite");
   panel.appendChild(log);
 
   var form = document.createElement("form");
   form.style.cssText = "display:flex;gap:8px;padding:10px;border-top:1px solid " + colors.line + ";background:white;";
-  form.innerHTML = '<input aria-label="Message" maxlength="500" placeholder="Hours, insurance, directions…" style="flex:1;border:1px solid ' + colors.line + ';border-radius:10px;padding:10px;font:14px/1.3 system-ui,sans-serif" /><button type="submit" style="background:' + colors.navy + ';color:white;border:0;border-radius:10px;padding:0 12px;font:600 14px system-ui,sans-serif;cursor:pointer">Send</button>';
+  form.innerHTML = '<input aria-label="Message" maxlength="500" placeholder="Hours, insurance, directions…" style="flex:1;min-width:0;min-height:44px;box-sizing:border-box;border:1px solid ' + colors.line + ';border-radius:0;padding:10px;font:16px/1.3 Arial,Helvetica,sans-serif" /><button type="submit" style="background:' + colors.navy + ';color:white;border:0;border-radius:0;min-height:44px;padding:0 12px;font:700 14px Arial,Helvetica,sans-serif;cursor:pointer">Send</button>';
   panel.appendChild(form);
 
   var hint = document.createElement("p");
@@ -64,10 +66,17 @@
 
   function addBubble(text, mine) {
     var bubble = document.createElement("div");
-    bubble.textContent = text;
-    bubble.style.cssText = "max-width:88%;padding:10px 12px;border-radius:12px;font:14px/1.45 system-ui,sans-serif;white-space:pre-wrap;" + (mine
-      ? "margin-left:auto;background:" + colors.navy + ";color:white;"
-      : "background:white;color:" + colors.ink + ";border:1px solid " + colors.line + ";");
+    var speaker = document.createElement("div");
+    speaker.textContent = mine ? "You" : "DGTL";
+    speaker.style.cssText = "font:700 11px/1.4 Arial,Helvetica,sans-serif;color:" + (mine ? colors.muted : "#316951") + ";margin-bottom:7px;";
+    var message = document.createElement("div");
+    message.textContent = text;
+    message.style.cssText = "font:14px/1.5 Arial,Helvetica,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;" + (mine
+      ? "font-weight:700;color:" + colors.ink + ";"
+      : "color:" + colors.ink + ";border-left:2px solid #6d9686;padding-left:10px;");
+    bubble.style.cssText = "padding:14px 0;border-bottom:1px solid " + colors.line + ";min-width:0;";
+    bubble.appendChild(speaker);
+    bubble.appendChild(message);
     log.appendChild(bubble);
     log.scrollTop = log.scrollHeight;
   }
@@ -76,12 +85,12 @@
     if (log.querySelector("[data-lead]")) return;
     var box = document.createElement("form");
     box.setAttribute("data-lead", "1");
-    box.style.cssText = "background:white;border:1px solid " + colors.line + ";border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;";
+    box.style.cssText = "background:white;border:1px solid " + colors.line + ";border-radius:0;padding:12px;display:flex;flex-direction:column;gap:8px;";
     box.innerHTML = '<p style="margin:0;font:13px/1.4 system-ui,sans-serif;color:' + colors.ink + '">Leave your name and a phone or email. The office will call you. Don\'t include symptoms.</p>'
-      + '<input name="name" required maxlength="80" placeholder="Your name" aria-label="Your name" style="border:1px solid ' + colors.line + ';border-radius:8px;padding:8px;font:14px system-ui,sans-serif" />'
-      + '<input name="contact" required maxlength="160" placeholder="Phone or email" aria-label="Phone or email" style="border:1px solid ' + colors.line + ';border-radius:8px;padding:8px;font:14px system-ui,sans-serif" />'
-      + '<input name="reason" required maxlength="200" placeholder="New patient, insurance, appointment" aria-label="Reason for calling" style="border:1px solid ' + colors.line + ';border-radius:8px;padding:8px;font:14px system-ui,sans-serif" />'
-      + '<button type="submit" style="background:' + colors.navy + ';color:white;border:0;border-radius:8px;padding:8px;font:600 14px system-ui,sans-serif;cursor:pointer">Ask the office to call</button>';
+      + '<input name="name" required maxlength="80" placeholder="Your name" aria-label="Your name" style="border:1px solid ' + colors.line + ';border-radius:0;min-height:44px;min-width:0;box-sizing:border-box;padding:8px;font:16px Arial,Helvetica,sans-serif" />'
+      + '<input name="contact" required maxlength="160" placeholder="Phone or email" aria-label="Phone or email" style="border:1px solid ' + colors.line + ';border-radius:0;min-height:44px;min-width:0;box-sizing:border-box;padding:8px;font:16px Arial,Helvetica,sans-serif" />'
+      + '<input name="reason" required maxlength="200" placeholder="New patient, insurance, appointment" aria-label="Reason for calling" style="border:1px solid ' + colors.line + ';border-radius:0;min-height:44px;min-width:0;box-sizing:border-box;padding:8px;font:16px Arial,Helvetica,sans-serif" />'
+      + '<button type="submit" style="background:' + colors.navy + ';color:white;border:0;border-radius:0;min-height:44px;padding:8px;font:700 14px Arial,Helvetica,sans-serif;cursor:pointer">Ask the office to call</button>';
     box.addEventListener("submit", function (event) {
       event.preventDefault();
       var data = new FormData(box);
@@ -155,7 +164,8 @@
   var call = document.createElement("button");
   call.type = "button";
   call.textContent = "Ask us to call you";
-  call.style.cssText = "margin:0 10px 10px;background:white;color:" + colors.navy + ";border:1px solid " + colors.line + ";border-radius:8px;padding:8px;font:600 13px system-ui,sans-serif;cursor:pointer;";
+  call.style.cssText = "margin:0 10px 10px;background:white;color:" + colors.navy + ";border:1px solid " + colors.line + ";border-radius:0;min-height:44px;padding:8px;font:700 13px Arial,Helvetica,sans-serif;cursor:pointer;";
   call.addEventListener("click", leadForm);
   panel.insertBefore(call, hint);
 })();
+

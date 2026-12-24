@@ -381,7 +381,7 @@ export default function Dashboard() {
           profile,
         }} />
       </div>
-      <div className="mt-6 grid gap-3 sm:grid-cols-3">
+      <div className="dgtl-practice-metrics mt-6 grid sm:grid-cols-3">
         <Stat label="Subscription" value={clinic.subscription_status || "incomplete"} detail={clinic.trial_ends_at ? `Trial ends ${new Date(clinic.trial_ends_at).toLocaleDateString()}` : "$99/month after trial"} />
         <Stat label="Messages this month" value={String(usage)} detail="Counted when the widget replies" />
         <Stat label="Leads" value={String(leads.length)} detail="Name, contact, and reason" />
@@ -515,7 +515,7 @@ export default function Dashboard() {
         </TabsContent>
       </Tabs>
       {tab === "knowledge" && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur">
+        <div className="dgtl-actionbar fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background">
           <div className="max-w-5xl mx-auto flex items-center justify-between gap-3 px-4 py-3">
             <p className={`text-sm ${error ? "text-destructive" : "text-muted-foreground"}`} role="status">
               {error || notice || "Edit any field, then save."}
@@ -606,3 +606,4 @@ function Area({
     </div>
   );
 }
+

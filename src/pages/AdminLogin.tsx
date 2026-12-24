@@ -5,8 +5,7 @@ import { Button } from '@/components/ui/button';
 import { CountedInput } from '@/components/TextFields';
 import { FIELD_LIMITS } from '../../server/field-limits.ts';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Lock } from 'lucide-react';
+import { AppShell } from '@/components/AppShell';
 
 const AdminLogin = () => {
   const [email, setEmail] = useState('');
@@ -49,16 +48,10 @@ const AdminLogin = () => {
   };
 
   return (
-    <div className="min-h-screen bg-muted flex items-center justify-center p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <div className="mx-auto mb-4 w-12 h-12 rounded-full bg-primary flex items-center justify-center">
-            <Lock className="w-6 h-6 text-primary-foreground" />
-          </div>
-          <CardTitle className="text-2xl">Admin Login</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleLogin} className="space-y-4">
+    <AppShell>
+      <h1>Admin login.</h1>
+      <p className="mt-3 text-muted-foreground">Sign in to manage DGTL.</p>
+          <form onSubmit={handleLogin} className="dgtl-auth-form space-y-4">
             {error && (
               <div className="p-3 text-sm text-destructive bg-destructive/10 rounded-md">
                 {error}
@@ -68,7 +61,7 @@ const AdminLogin = () => {
               <Label htmlFor="email">Email</Label>
               <CountedInput
                 id="email"
-                type="email"
+                type="email" autoComplete="email"
                 maxLength={FIELD_LIMITS.email}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -79,7 +72,7 @@ const AdminLogin = () => {
               <Label htmlFor="password">Password</Label>
               <CountedInput
                 id="password"
-                type="password"
+                type="password" autoComplete="current-password"
                 maxLength={FIELD_LIMITS.password}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -90,10 +83,9 @@ const AdminLogin = () => {
               {loading ? 'Signing in...' : 'Sign In'}
             </Button>
           </form>
-        </CardContent>
-      </Card>
-    </div>
+    </AppShell>
   );
 };
 
 export default AdminLogin;
+
