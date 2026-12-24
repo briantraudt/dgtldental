@@ -31,7 +31,7 @@ function ConversationDemo() {
           <div className="demo-avatar"><img src={toothIcon} alt="" /></div>
           <div><h2 id="demo-title">Sample Practice</h2><span className="demo-online"><i />Assistant online</span></div>
         </div>
-        <span className="demo-label">Interactive demo</span>
+        <span className="demo-label"><span className="demo-label-full">Interactive demo</span><span className="demo-label-short">Demo</span></span>
       </div>
       <div className="demo-conversation" role="region" aria-label="Sample conversation" aria-live="polite">
         <div className="demo-context"><Clock3 size={14} aria-hidden="true" /> 7:42 PM · Office closed</div>
@@ -125,7 +125,7 @@ export default function ProductExperience() {
           <div className="hero-copy">
             <div className="hero-kicker"><i /> AI website assistant for dental practices</div>
             <h1 id="hero-title">Your front desk.<br /><em>Always on.</em></h1>
-            <p className="hero-description">Answer patient questions, capture callback requests and help your practice stay available — even after hours.</p>
+            <p className="hero-description">Answer patient questions and capture callback requests, even after hours.</p>
             <div className="hero-actions">
               <Link to={signupHref} className="button primary" onClick={trackTrialClick}>{signupLabel}<ArrowRight size={19} aria-hidden="true" /></Link>
               <a className="demo-link" href="#product">Try the demo <ArrowDown size={15} aria-hidden="true" /></a>
