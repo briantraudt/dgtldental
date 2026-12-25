@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -15,6 +15,8 @@ import { issueFor, issueSummary, officeIssues } from "@/lib/office-fields";
 import { hoursTextFromWeek, weekFromHoursText, type HourDay } from "../../server/practice-hours.ts";
 import { emptyProfile, profileFromUnknown, type OfficeProfile } from "@/lib/office-profile";
 import { practiceDb } from "@/lib/practice-db";
+import { checkoutOutcome, checkoutResumeRequested, type CheckoutResponse } from "@/lib/checkout-recovery";
+import { trackSignupFunnel } from "@/lib/tracking";
 
 type Clinic = {
   clinic_id: string;
@@ -45,6 +47,8 @@ type Qa = { id: string; question: string; answer: string };
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const resumeCheckout = checkoutResumeRequested(params.get("checkout"));
   const [clinic, setClinic] = useState<Clinic | null>(null);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -54,7 +58,7 @@ export default function Dashboard() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
-  const [tab, setTab] = useState("leads");
+  const [tab, setTab] = useState(() => resumeCheckout ? "billing" : "leads");
   const [week, setWeek] = useState<HourDay[]>(() => weekFromHoursText(""));
   const [profile, setProfile] = useState<OfficeProfile>(() => emptyProfile());
   const [previewQuestion, setPreviewQuestion] = useState("Are you open on Saturday?");
@@ -133,6 +137,10 @@ export default function Dashboard() {
     };
   }, [navigate, version]);
 
+  useEffect(() => {
+    if (resumeCheckout) setTab("billing");
+  }, [resumeCheckout]);
+
   const snippet = clinic
     ? `<script src="${window.location.origin}/widget.js" data-clinic-id="${clinic.clinic_id}" async></script>`
     : "";
@@ -151,19 +159,33 @@ export default function Dashboard() {
     setBusy(true);
     setError("");
     try {
-      const result = await api<{ url?: string; needsBilling?: boolean; comingSoon?: boolean }>("/api/checkout", { clinicId: clinic.clinic_id });
-      if (result.comingSoon) {
+      void trackSignupFunnel("checkout_retry_started");
+      const result = checkoutOutcome(await api<CheckoutResponse>("/api/checkout", { clinicId: clinic.clinic_id }));
+      if (result.kind === "unavailable") {
+        void trackSignupFunnel("checkout_retry_unavailable");
         setError("Paid signup is not open yet. Email hello@dgtldental.com.");
         setBusy(false);
         return;
       }
-      if (result.needsBilling) {
+      if (result.kind === "billing") {
         const portalResult = await api<{ url: string }>("/api/portal", { clinicId: clinic.clinic_id });
         window.location.href = portalResult.url;
         return;
       }
-      if (result.url) window.location.href = result.url;
+      if (result.kind === "redirect") {
+        await trackSignupFunnel("checkout_retry_redirect");
+        window.location.href = result.url;
+        return;
+      }
+      if (result.kind === "active") {
+        setNotice("Your trial or subscription is already active. Refreshing your billing status.");
+        setVersion((current) => current + 1);
+        setBusy(false);
+        return;
+      }
+      throw new Error("Checkout could not open. Please try again.");
     } catch (err) {
+      void trackSignupFunnel("checkout_retry_failed");
       setError(err instanceof Error ? err.message : "Checkout failed.");
       setBusy(false);
     }
@@ -349,6 +371,7 @@ export default function Dashboard() {
       </div>
       {tab !== "knowledge" && error && <p className="mt-4 text-sm text-destructive">{error}</p>}
       {tab !== "knowledge" && notice && <p className="mt-4 text-sm text-primary">{notice}</p>}
+      {!active && resumeCheckout && <p className="mt-4 rounded-xl border border-border bg-secondary px-4 py-3 text-sm">Your account is saved. Finish checkout from Billing to start your trial; your widget stays off until your trial or subscription is active.</p>}
       {clinic.billing_alert && <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm">{clinic.billing_alert}</p>}
       {leads.some((lead) => lead.email_status === "failed") && (
         <p className="mt-4 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">A call-back email failed to send. Check the lead addresses and try Send a test lead.</p>
