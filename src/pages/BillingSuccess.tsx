@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AppShell } from "@/components/AppShell";
 import { api } from "@/lib/api";
+import { trackSignupFunnel } from "@/lib/tracking";
 
 export default function BillingSuccess() {
   const [params] = useSearchParams();
@@ -10,14 +11,19 @@ export default function BillingSuccess() {
   useEffect(() => {
     const sessionId = params.get("session_id");
     if (!sessionId) {
+      void trackSignupFunnel("checkout_confirm_missing");
       setMessage("Missing checkout session.");
       return;
     }
     api("/api/billing/confirm", { sessionId })
-      .then(() => {
+      .then(async () => {
+        await trackSignupFunnel("checkout_confirmed");
         window.location.href = "/onboarding";
       })
-      .catch((error: Error) => setMessage(error.message));
+      .catch((error: Error) => {
+        void trackSignupFunnel("checkout_confirm_failed");
+        setMessage(error.message);
+      });
   }, [params]);
 
   return (
