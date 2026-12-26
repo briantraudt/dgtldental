@@ -408,7 +408,7 @@ export async function handleWidgetLead(env: Env, req: RequestContext): Promise<A
 
   if (!lead?.id) return fail(404, "This office's assistant is not active.");
 
-  const emailed = await deliverLeadEmail(env, lead, { name, contact, reason });
+  const emailed = await deliverLeadEmail(env, lead);
   return { status: 200, body: { ok: true, email: emailed } };
 }
 
@@ -463,20 +463,13 @@ export async function handleSetupReminder(env: Env, req: RequestContext): Promis
 
 async function deliverLeadEmail(
   env: Env,
-  lead: { id: string; notifyEmail: string; practiceName: string; extraEmails?: string },
-  visitor: { name: string; contact: string; reason: string },
+  lead: { id: string; notifyEmail: string; extraEmails?: string },
 ): Promise<string> {
   const recipients = [...new Set([lead.notifyEmail, ...(lead.extraEmails || "").split(",")].map((item) => item.trim()).filter(Boolean))];
   if (env.resendApiKey) {
-    let failed = "";
+    let failed = recipients.length ? "" : "Practice email is missing";
     for (const to of recipients) {
-      const sent = await sendLeadEmail(env, {
-        to,
-        practiceName: lead.practiceName,
-        visitorName: visitor.name,
-        contact: visitor.contact,
-        reason: visitor.reason,
-      });
+      const sent = await sendLeadEmail(env, { to });
       if (!sent.ok) failed = sent.error || "failed";
     }
     await rpc(env, "mark_lead_email", {
@@ -498,21 +491,24 @@ async function deliverLeadEmail(
       },
       body: JSON.stringify({ leadId: lead.id }),
     });
-    if (response.ok) return "sent";
-    const detail = await response.text();
+    if (response.ok) {
+      // A skipped or ambiguous fallback response is not a successful send.
+      const result = await response.json().catch(() => null);
+      return result?.ok === true && result?.skipped !== true ? "sent" : "skipped";
+    }
     await rpc(env, "mark_lead_email", {
       p_secret: env.billingSecret,
       p_lead_id: lead.id,
       p_status: "failed",
-      p_error: detail.slice(0, 300) || `notify-lead ${response.status}`,
+      p_error: `notify-lead ${response.status}`,
     });
     return "failed";
-  } catch (error) {
+  } catch {
     await rpc(env, "mark_lead_email", {
       p_secret: env.billingSecret,
       p_lead_id: lead.id,
       p_status: "skipped",
-      p_error: error instanceof Error ? error.message : "email not configured",
+      p_error: "Notification transport failed",
     });
     return "skipped";
   }
