@@ -29,7 +29,7 @@ export function AppShell({
         <div className="dgtl-shell-nav">
           <Link to="/" aria-label="DGTL homepage" className="dgtl-shell-brand"><img src={logo} alt="DGTL" /></Link>
           <nav aria-label="Navigation" className="dgtl-shell-links">
-            <Link to="/ask" className="dgtl-shell-ask">Dental Q&amp;A</Link>
+            <Link to="/ask" className="dgtl-shell-ask">Try demo</Link>
             {ready && session && pathname !== "/dashboard" && <Link className="dgtl-shell-cta" to="/dashboard">Dashboard</Link>}
             {ready && !session && pathname !== "/login" && <Link to="/login">Log in</Link>}
             {ready && !session && pathname !== "/signup" && <Link className="dgtl-shell-cta" to="/signup">Free trial<span aria-hidden="true" className="dgtl-shell-arrow" /></Link>}
@@ -41,7 +41,7 @@ export function AppShell({
         <div className="dgtl-shell-footer-inner">
           <Link to="/" aria-label="DGTL homepage" className="dgtl-shell-brand"><img src={logo} alt="DGTL" /></Link>
           <nav aria-label="Footer">
-            <Link to="/ask">Dental Q&amp;A</Link>
+            <Link to="/ask">Try demo</Link>
             <Link to="/privacy">Privacy</Link>
             <Link to="/terms">Terms</Link>
             <a href="mailto:hello@dgtldental.com">Contact</a>
