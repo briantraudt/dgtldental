@@ -14,7 +14,6 @@ import { sendLeadEmail, sendSetupReminder } from "./email.js";
 import { officeIssues } from "../src/lib/office-fields.js";
 import { answerEducation } from "./education.js";
 import { fail, type ApiResult, type Env } from "./env.js";
-import { REDACTED_VISITOR_TEXT, redactLeadReason, redactVisitorText } from "./guard.js";
 import { scrapePractice, fetchPublicHtml } from "./scrape.js";
 import { requireUser, rpc } from "./supabase.js";
 
@@ -368,13 +367,13 @@ export async function handleWidgetChat(env: Env, req: RequestContext): Promise<A
   if (!allowed) return fail(429, "This chat is busy. Please call the office.");
 
   const answer = answerFromKnowledge(asKnowledge(loaded as Record<string, unknown>), message);
-  const stored = redactVisitorText(message);
+  // Retain turn counts without persisting visitor or generated response text.
   await rpc(env, "record_widget_turn", {
     p_secret: env.billingSecret,
     p_clinic_id: clinicId,
     p_session_id: sessionId,
-    p_message: stored || REDACTED_VISITOR_TEXT,
-    p_response: answer.text.slice(0, 2000),
+    p_message: "[Office FAQ inquiry]",
+    p_response: "[Office FAQ response]",
   });
 
   return {
@@ -388,13 +387,27 @@ export async function handleWidgetChat(env: Env, req: RequestContext): Promise<A
 
 const CONTACT = /@|\d{3}[\s.-]?\d{3}[\s.-]?\d{4}|\(\d{3}\)/;
 
+// Old widgets may still send a free-text reason. Keep only one of these
+// fixed administrative purposes, never the original text.
+function callbackPurpose(value: string): string {
+  switch (value.toLowerCase()) {
+    case "new patient":
+    case "new patient inquiry": return "New patient inquiry";
+    case "insurance":
+    case "insurance question": return "Insurance question";
+    case "office information": return "Office information";
+    default: return "General callback request";
+  }
+}
+
 export async function handleWidgetLead(env: Env, req: RequestContext): Promise<ApiResult> {
   const clinicId = String(req.body.clinicId || "").slice(0, 80);
   const name = String(req.body.name || "").trim().slice(0, 80);
   const contact = String(req.body.contact || "").trim().slice(0, 160);
-  const reason = redactLeadReason(String(req.body.reason || ""));
+  const requestedPurpose = String(req.body.reason || "").trim();
+  const purpose = callbackPurpose(requestedPurpose);
   const sessionId = String(req.body.sessionId || "").slice(0, 80);
-  if (!clinicId || !name || !contact || !reason) return fail(400, "Name, contact, and a reason are required.");
+  if (!clinicId || !name || !contact || !requestedPurpose) return fail(400, "Name, contact, and a callback purpose are required.");
   if (!CONTACT.test(contact)) return fail(400, "Enter an email address or phone number.");
 
   const lead = (await rpc(env, "record_visitor_lead", {
@@ -402,7 +415,7 @@ export async function handleWidgetLead(env: Env, req: RequestContext): Promise<A
     p_clinic_id: clinicId,
     p_name: name,
     p_contact: contact,
-    p_reason: reason,
+    p_reason: purpose,
     p_session_id: sessionId,
   })) as { id: string; notifyEmail: string; practiceName: string; extraEmails?: string } | null;
 

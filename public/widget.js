@@ -86,14 +86,18 @@
     var box = document.createElement("form");
     box.setAttribute("data-lead", "1");
     box.style.cssText = "background:white;border:1px solid " + colors.line + ";border-radius:0;padding:12px;display:flex;flex-direction:column;gap:8px;";
-    box.innerHTML = '<p style="margin:0;font:13px/1.4 system-ui,sans-serif;color:' + colors.ink + '">Leave your name and a phone or email. The office will call you. Don\'t include symptoms.</p>'
+    box.innerHTML = '<p style="margin:0;font:13px/1.4 system-ui,sans-serif;color:' + colors.ink + '">Request a callback using your name and a phone or email. Do not include symptoms or health details.</p>'
       + '<input name="name" required maxlength="80" placeholder="Your name" aria-label="Your name" style="border:1px solid ' + colors.line + ';border-radius:0;min-height:44px;min-width:0;box-sizing:border-box;padding:8px;font:16px Arial,Helvetica,sans-serif" />'
       + '<input name="contact" required maxlength="160" placeholder="Phone or email" aria-label="Phone or email" style="border:1px solid ' + colors.line + ';border-radius:0;min-height:44px;min-width:0;box-sizing:border-box;padding:8px;font:16px Arial,Helvetica,sans-serif" />'
-      + '<input name="reason" required maxlength="200" placeholder="New patient, insurance, appointment" aria-label="Reason for calling" style="border:1px solid ' + colors.line + ';border-radius:0;min-height:44px;min-width:0;box-sizing:border-box;padding:8px;font:16px Arial,Helvetica,sans-serif" />'
+      + '<select name="reason" required aria-label="Callback purpose" style="border:1px solid ' + colors.line + ';border-radius:0;min-height:44px;min-width:0;box-sizing:border-box;padding:8px;font:16px Arial,Helvetica,sans-serif"><option value="" disabled selected>Choose a callback purpose</option><option>New patient inquiry</option><option>Insurance question</option><option>Office information</option><option>General callback request</option></select>'
       + '<button type="submit" style="background:' + colors.navy + ';color:white;border:0;border-radius:0;min-height:44px;padding:8px;font:700 14px Arial,Helvetica,sans-serif;cursor:pointer">Ask the office to call</button>';
+    var submitting = false;
     box.addEventListener("submit", function (event) {
       event.preventDefault();
+      if (submitting) return;
+      submitting = true;
       var data = new FormData(box);
+      box.querySelector("button[type=submit]").disabled = true;
       post("/api/widget/lead", {
         clinicId: clinicId,
         sessionId: sessionId,
@@ -102,7 +106,16 @@
         reason: data.get("reason"),
       }).then(function (result) {
         box.remove();
-        addBubble(result.ok ? "Thanks. The office has your note" + (officePhone ? " and you can also call " + officePhone : "") + "." : (result.error || "Could not save that. Please call the office."), false);
+        var callOffice = officePhone ? " Please call the office at " + officePhone + "." : " Please call the office.";
+        if (result.ok === true) {
+          if (result.email === "sent") {
+            addBubble("Your callback request was saved and an email notification was submitted." + callOffice, false);
+          } else {
+            addBubble("Your callback request was saved, but the office email notification could not be confirmed." + callOffice, false);
+          }
+        } else {
+          addBubble("We could not confirm that your callback request was saved." + callOffice, false);
+        }
       });
     });
     log.appendChild(box);
