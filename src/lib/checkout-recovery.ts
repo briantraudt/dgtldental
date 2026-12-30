@@ -13,3 +13,11 @@ export function checkoutOutcome(response: CheckoutResponse): CheckoutOutcome {
 export function checkoutResumeRequested(value: string | null): boolean {
   return value === "cancelled" || value === "resume";
 }
+
+// A successful HTTP response is not itself proof of an active subscription.
+// Stripe's returned state must be explicit before advancing to onboarding.
+export function checkoutConfirmationReady(response: unknown): boolean {
+  if (!response || typeof response !== "object") return false;
+  const status = (response as { status?: unknown }).status;
+  return status === "trialing" || status === "active";
+}

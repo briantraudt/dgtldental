@@ -18,6 +18,7 @@ const EVENT_PATH = {
   checkout_retry_unavailable: "/dashboard",
   checkout_confirm_missing: "/billing/success",
   checkout_confirmed: "/billing/success",
+  checkout_confirm_unready: "/billing/success",
   checkout_confirm_failed: "/billing/success",
 } as const;
 
