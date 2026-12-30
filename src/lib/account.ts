@@ -36,12 +36,13 @@ export async function pathAfterLogin(): Promise<string> {
   if (!userId) return "/login";
   const { data: clinic } = await practiceDb()
     .from("clinics")
-    .select("onboarding_complete")
+    .select("onboarding_complete,subscription_status")
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  const row = clinic as { onboarding_complete?: boolean } | null;
+  const row = clinic as { onboarding_complete?: boolean; subscription_status?: string | null } | null;
+  if (row?.subscription_status === "incomplete") return "/dashboard?checkout=resume";
   if (!row || !row.onboarding_complete) return "/onboarding";
   return "/dashboard";
 }

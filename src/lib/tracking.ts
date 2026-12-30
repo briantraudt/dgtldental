@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
+import { recordSignupFunnelEvent, type SignupFunnelEvent } from './signup-funnel';
 
 // Generate a persistent visitor ID
 function getVisitorId(): string {
@@ -69,5 +70,15 @@ export async function trackEvent(eventType: string, eventData: Record<string, an
     });
   } catch (e) {
     // Silent fail
+  }
+}
+
+// Deliberately exclude UTM values, referrer, URL queries, clinic IDs and user-entered data.
+export async function trackSignupFunnel(event: SignupFunnelEvent): Promise<void> {
+  try {
+    await recordSignupFunnelEvent(event, { visitorId: getVisitorId(), sessionId: getSessionId() },
+      (row) => (supabase as any).from('site_events').insert(row));
+  } catch {
+    // Unavailable storage or tracking must not interrupt checkout.
   }
 }
