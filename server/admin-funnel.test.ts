@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { summarizeSignupFunnel } from '../src/lib/admin-funnel.ts';
+const v1='11111111-1111-4111-8111-111111111111',v2='22222222-2222-4222-8222-222222222222',s1='33333333-3333-4333-8333-333333333333';
+const row=(event_type,page_path,visitor_id=v1,session_id=s1)=>({event_type,page_path,visitor_id,session_id});
+const summarize=(rows)=>Object.fromEntries(summarizeSignupFunnel(rows).map(({key,events,trackedIds})=>[key,[events,trackedIds]]));
+test('empty activity provides explicit zero independent stages',()=>assert.deepEqual(summarize([]),{view:[0,0],submit:[0,0],register:[0,0],redirect:[0,0],confirm:[0,0],recovery:[0,0]}));
+test('deduplicates same persistent tracked ID across sessions and event retries',()=>assert.deepEqual(summarize([row('signup_view','/signup'),row('signup_view','/signup',v1,v2),row('signup_view','/signup',v2)]).view,[3,2]));
+test('groups initial checkout and dashboard retry, without double counting visitor',()=>assert.deepEqual(summarize([row('signup_checkout_redirect','/signup'),row('checkout_retry_redirect','/dashboard')]).redirect,[2,1]));
+test('separates confirmation and recovery, never interprets a click or unready state as payment',()=>{const result=summarize([row('homepage_trial_click','/'),row('checkout_confirm_unready','/billing/success'),row('checkout_confirmed','/billing/success',v2),row('signup_signin_failed','/signup'),row('checkout_retry_failed','/dashboard')]);assert.deepEqual(result.confirm,[1,1]);assert.deepEqual(result.recovery,[3,1]);});
+test('ignores unknown event names, wrong paths, query string, arbitrary identifiers; session fallback is allowed',()=>{assert.deepEqual(summarize([row('signup_view','/signup?email=example'),row('signup_view','/dashboard'),row('unknown','/signup'),row('signup_view','/signup','invalid','invalid'),row('signup_view','/signup',null,s1)]).view,[1,1]);});
+test('actual dashboard only requests chat and event metadata, keeps existing access controls and deletion workflow',()=>{const src=readFileSync(new URL('../src/pages/AdminDashboard.tsx',import.meta.url),'utf8');assert.match(src,/from\('chat_messages'\)\.select\('id,created_at,clinic_id'\)/);assert.match(src,/from\('site_events'\)\.select\('id,created_at,event_type,page_path,visitor_id,session_id'\)/);assert.doesNotMatch(src,/message_content|response_content|event_data/);assert.match(src,/\.eq\('role', 'admin'\)/);assert.match(src,/deleteRow\('chat_messages', cm\.id\)/);assert.match(src,/summarizeSignupFunnel\(siteEvents\)/);assert.match(src,/eventsUnavailable \? \(/);assert.match(src,/not customer identity, a sequential conversion rate, or payment proof/);});
