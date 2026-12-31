@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
+import { summarizeSignupFunnel } from '@/lib/admin-funnel';
 
 interface PageView {
   id: string;
@@ -31,11 +32,9 @@ interface SiteEvent {
   id: string;
   created_at: string;
   event_type: string;
-  event_data: any;
   page_path: string | null;
-  referrer: string | null;
-  utm_source: string | null;
   visitor_id: string | null;
+  session_id: string | null;
 }
 
 interface SetupRequest {
@@ -55,8 +54,6 @@ interface ChatMessage {
   id: string;
   created_at: string;
   clinic_id: string;
-  message_content: string;
-  response_content: string;
 }
 
 const AdminDashboard = () => {
@@ -64,6 +61,7 @@ const AdminDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [pageViews, setPageViews] = useState<PageView[]>([]);
   const [siteEvents, setSiteEvents] = useState<SiteEvent[]>([]);
+  const [eventsUnavailable, setEventsUnavailable] = useState(false);
   const [setupRequests, setSetupRequests] = useState<SetupRequest[]>([]);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
 
@@ -93,12 +91,13 @@ const AdminDashboard = () => {
     setLoading(true);
     const [pvRes, evRes, srRes, cmRes] = await Promise.all([
       (supabase as any).from('page_views').select('*').order('created_at', { ascending: false }).limit(500),
-      (supabase as any).from('site_events').select('*').order('created_at', { ascending: false }).limit(500),
+      (supabase as any).from('site_events').select('id,created_at,event_type,page_path,visitor_id,session_id').order('created_at', { ascending: false }).limit(500),
       (supabase as any).from('setup_requests').select('*').order('created_at', { ascending: false }),
-      (supabase as any).from('chat_messages').select('*').order('created_at', { ascending: false }).limit(200),
+      (supabase as any).from('chat_messages').select('id,created_at,clinic_id').order('created_at', { ascending: false }).limit(200),
     ]);
     setPageViews(pvRes.data || []);
     setSiteEvents(evRes.data || []);
+    setEventsUnavailable(Boolean(evRes.error));
     setSetupRequests(srRes.data || []);
     setChatMessages(cmRes.data || []);
     setLoading(false);
@@ -134,6 +133,7 @@ const AdminDashboard = () => {
   const uniqueSessions = new Set(pageViews.map(pv => pv.session_id).filter(Boolean)).size;
   const totalLeads = setupRequests.length;
   const totalChats = chatMessages.length;
+  const funnel = summarizeSignupFunnel(siteEvents);
 
   // Referrer breakdown
   const referrerCounts = pageViews.reduce((acc, pv) => {
@@ -339,6 +339,27 @@ const AdminDashboard = () => {
 
           {/* Events Tab */}
           <TabsContent value="events">
+            <Card className="mb-4">
+              <CardHeader>
+                <CardTitle>Signup activity</CardTitle>
+                <p className="text-sm text-muted-foreground">Latest 500 events. Counts show distinct tracked IDs at each stage, not customer identity, a sequential conversion rate, or payment proof.</p>
+              </CardHeader>
+              <CardContent>
+                {eventsUnavailable ? (
+                  <p role="status" className="text-sm text-muted-foreground">Signup activity is unavailable. Refresh to retry.</p>
+                ) : (
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                    {funnel.map(stage => (
+                      <div key={stage.key} className="rounded-lg border p-3">
+                        <p className="text-sm text-muted-foreground">{stage.label}</p>
+                        <p className="text-2xl font-bold tabular-nums">{stage.trackedIds}</p>
+                        <p className="text-xs text-muted-foreground">{stage.events} events</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
             <div className="grid md:grid-cols-3 gap-4 mb-4">
               {topEvents.map(([type, count]) => (
                 <Card key={type}>
@@ -364,7 +385,6 @@ const AdminDashboard = () => {
                     <TableRow>
                       <TableHead>Time</TableHead>
                       <TableHead>Event</TableHead>
-                      <TableHead>Data</TableHead>
                       <TableHead>Page</TableHead>
                       <TableHead>Visitor</TableHead>
                       <TableHead></TableHead>
@@ -375,9 +395,6 @@ const AdminDashboard = () => {
                       <TableRow key={ev.id}>
                         <TableCell className="whitespace-nowrap text-xs">{formatDate(ev.created_at)}</TableCell>
                         <TableCell className="font-medium">{ev.event_type}</TableCell>
-                        <TableCell className="max-w-[300px] truncate text-xs font-mono">
-                          {JSON.stringify(ev.event_data)}
-                        </TableCell>
                         <TableCell className="text-xs">{ev.page_path}</TableCell>
                         <TableCell className="text-xs font-mono">{ev.visitor_id?.slice(0, 8) || '—'}</TableCell>
                         <TableCell>
@@ -504,7 +521,7 @@ const AdminDashboard = () => {
           <TabsContent value="chats">
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle>Chat Messages ({chatMessages.length})</CardTitle>
+                <CardTitle>Chat activity ({chatMessages.length})</CardTitle>
                 {chatMessages.length > 0 && (
                   <Button variant="destructive" size="sm" onClick={() => deleteAll('chat_messages')}>
                     <Trash2 className="w-4 h-4 mr-1" /> Delete All
@@ -512,6 +529,7 @@ const AdminDashboard = () => {
                 )}
               </CardHeader>
               <CardContent>
+                <p className="text-sm text-muted-foreground mb-3">Latest 200 activity records. Message and response text are not loaded in this dashboard.</p>
                 {chatMessages.length === 0 ? (
                   <p className="text-muted-foreground text-center py-8">No chat messages yet</p>
                 ) : (
@@ -520,8 +538,6 @@ const AdminDashboard = () => {
                       <TableRow>
                         <TableHead>Time</TableHead>
                         <TableHead>Clinic</TableHead>
-                        <TableHead>User Message</TableHead>
-                        <TableHead>AI Response</TableHead>
                         <TableHead></TableHead>
                       </TableRow>
                     </TableHeader>
@@ -530,12 +546,6 @@ const AdminDashboard = () => {
                         <TableRow key={cm.id}>
                           <TableCell className="whitespace-nowrap text-xs">{formatDate(cm.created_at)}</TableCell>
                           <TableCell className="text-xs font-mono">{cm.clinic_id}</TableCell>
-                          <TableCell className="max-w-[300px]">
-                            <p className="text-sm truncate">{cm.message_content}</p>
-                          </TableCell>
-                          <TableCell className="max-w-[400px]">
-                            <p className="text-sm truncate text-muted-foreground">{cm.response_content}</p>
-                          </TableCell>
                           <TableCell>
                             <Button variant="ghost" size="icon" onClick={() => deleteRow('chat_messages', cm.id)}>
                               <Trash2 className="w-4 h-4 text-destructive" />
