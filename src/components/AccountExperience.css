@@ -1,0 +1,60 @@
+/* Match the approved homepage on the public account journey only. */
+.dgtl-app.dgtl-account-page {
+  --dgtl-ink: #23313b;
+  --dgtl-navy: #233f55;
+  --dgtl-muted: #52616a;
+  --dgtl-line: #dde1df;
+  --dgtl-paper: #fcfbf8;
+  --dgtl-gutter: clamp(20px,5vw,64px);
+  background: var(--dgtl-paper);
+}
+.dgtl-account-page .dgtl-shell-header { background: transparent; }
+.dgtl-account-page .dgtl-shell-nav { max-width: 1160px; height: 72px; border: 0; }
+.dgtl-account-page .dgtl-shell-brand img { width: 108px; mix-blend-mode: multiply; }
+.dgtl-account-page .dgtl-shell-links { font-weight: 400; }
+.dgtl-account-page .dgtl-shell-main { max-width: 570px; padding: 36px 24px 44px; min-width: 0; }
+.dgtl-account-page .dgtl-shell-main h1 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(34px,5vw,48px);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -.045em;
+  text-wrap: balance;
+}
+.dgtl-account-page .signup-intro { margin-bottom: 24px; }
+.dgtl-account-page .signup-intro p { margin-top: 10px; color: var(--dgtl-muted); }
+.dgtl-account-page .signup-intro .signup-price { font-size: 15px; }
+.dgtl-account-page .signup-price strong { font-weight: 700; color: var(--dgtl-ink); }
+.dgtl-account-page .signup-intro .signup-terms { font-size: 12px; line-height: 1.5; margin-top: 4px; }
+.dgtl-account-page .signup-form { display: grid; gap: 15px; }
+.dgtl-account-page .signup-fields { display: grid; gap: 13px 14px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.dgtl-account-page .signup-field { min-width: 0; display: grid; gap: 5px; align-content: start; }
+.dgtl-account-page .signup-field label { font-size: 13px; line-height: 1.35; }
+.dgtl-account-page .signup-field.signup-password { grid-column: 1 / -1; }
+.dgtl-app.dgtl-account-page :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]),textarea,select) {
+  background-color: white;
+  border: 1px solid #bdc9c4;
+  border-radius: 5px;
+  min-height: 46px;
+  font-size: 16px;
+}
+.dgtl-account-page .signup-hint { font-size: 11px; color: var(--dgtl-muted); }
+.dgtl-app.dgtl-account-page button[type=submit][class*="bg-primary"] { background: var(--dgtl-navy); border-radius: 5px; min-height: 49px; font-size: 15px; justify-content: center; }
+.dgtl-app.dgtl-account-page button[type=submit][class*="bg-primary"]:hover:not(:disabled) { background: #31576f; }
+.dgtl-account-page .signup-legal, .dgtl-account-page .signup-login { color: var(--dgtl-muted); font-size: 12px; line-height: 1.55; }
+.dgtl-account-page .signup-login { margin-top: 18px; font-size: 13px; }
+.dgtl-account-page :is(.signup-legal,.signup-login) a { text-decoration: underline; text-underline-offset: 3px; color: var(--dgtl-ink); }
+.dgtl-account-page .signup-contact { display: inline-flex; align-items: center; padding: 12px 22px; background: var(--dgtl-navy); color: white; border-radius: 5px; }
+.dgtl-account-page .dgtl-auth-form { border: 0; margin-top: 22px; padding-top: 0; }
+.dgtl-account-page .dgtl-shell-footer { max-width: 1160px; width: 100%; margin-inline: auto; }
+.dgtl-account-page .dgtl-shell-footer-inner { display: flex; align-items: center; justify-content: center; padding-block: 6px; }
+.dgtl-account-page .dgtl-shell-footer nav { justify-content: center; gap: 0 20px; font-size: 12px; }
+@media (max-width: 600px) {
+  .dgtl-account-page .dgtl-shell-nav { height: 60px; }
+  .dgtl-account-page .dgtl-shell-brand img { width: 96px; }
+  .dgtl-account-page .dgtl-shell-main { padding: 19px var(--dgtl-gutter) 30px; }
+  .dgtl-account-page .signup-intro { margin-bottom: 19px; }
+  .dgtl-account-page .signup-fields { grid-template-columns: minmax(0,1fr); gap: 11px; }
+  .dgtl-account-page .signup-form { gap: 12px; }
+  .dgtl-account-page .signup-login { margin-top: 14px; }
+}

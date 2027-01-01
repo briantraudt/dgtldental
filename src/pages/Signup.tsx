@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
-import { CountedInput } from "@/components/TextFields";
+import { Input } from "@/components/ui/input";
 import { FIELD_LIMITS } from "../../server/field-limits.ts";
 import { Label } from "@/components/ui/label";
 import { supabase, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/integrations/supabase/client";
@@ -84,62 +84,50 @@ export default function Signup() {
   }
 
   return (
-    <AppShell wide>
-      <div className="dgtl-plan">
-        <section className="dgtl-plan-info" aria-labelledby="trial-heading">
-          <h1 id="trial-heading">{checkoutComingSoon ? "Signup is opening soon" : "Start your 14-day free trial."}</h1>
-          <p className="mt-4 text-muted-foreground leading-relaxed">
-            {checkoutComingSoon
-              ? "Paid signup is not open yet. Email hello@dgtldental.com and we will set your office up."
-              : "Make your front desk available even after hours."}
-          </p>
-          <div className="dgtl-plan-summary">
-            <div className="dgtl-plan-price"><strong>$99</strong><span>per location / month<br />after the 14-day trial</span></div>
-            <p>No setup fee. A card is required. Cancel in the billing portal before the trial ends.</p>
-          </div>
-          <ul className="dgtl-plan-checklist" aria-label="Included in DGTL">
-            <li>Answers based on your practice information</li>
-            <li>Patient callback requests</li>
-            <li>Your own office workspace</li>
-          </ul>
-        </section>
-        <section className="dgtl-plan-form" aria-labelledby="account-heading">
-          <h2 id="account-heading">{checkoutComingSoon ? "Get in touch" : "Create your account"}</h2>
+    <AppShell>
+      <div className="dgtl-signup">
+        <section className="signup-intro" aria-labelledby="trial-heading">
+          <h1 id="trial-heading">{checkoutComingSoon ? "Signup is opening soon" : "Start your free trial."}</h1>
           {checkoutComingSoon ? (
-            <a href="mailto:hello@dgtldental.com" className="mt-6 inline-flex bg-primary px-4 py-3 text-sm text-primary-foreground">Email hello@dgtldental.com</a>
+            <p>Paid signup is not open yet. Email us and we will set your office up.</p>
           ) : (
-            <form onSubmit={onSubmit} className="space-y-4">
-              <Field label="Your name" autoComplete="name" maxLength={FIELD_LIMITS.name} value={form.fullName} onChange={(value) => set("fullName", value)} />
-              <Field label="Practice name" autoComplete="organization" maxLength={FIELD_LIMITS.name} value={form.practiceName} onChange={(value) => set("practiceName", value)} />
-              <Field label="Office phone" autoComplete="tel" maxLength={FIELD_LIMITS.phone} value={form.phone} onChange={(value) => set("phone", value)} type="tel" />
-              <Field label="Email" autoComplete="email" maxLength={FIELD_LIMITS.email} value={form.email} onChange={(value) => set("email", value)} type="email" />
-              <Field label="Password" autoComplete="new-password" maxLength={FIELD_LIMITS.password} value={form.password} onChange={(value) => set("password", value)} type="password" />
-              {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
-              <Button type="submit" className="w-full" disabled={busy || recovery !== null}>
-                {busy ? "Starting checkout…" : recovery ? "Account created" : "Continue to checkout"}<span className="dgtl-shell-arrow" aria-hidden="true" />
-              </Button>
-              {!busy && recovery && <p className="text-sm">Your account is saved. {recovery === "dashboard" ? <Link className="text-primary underline" to="/dashboard?checkout=resume">Continue checkout from your dashboard</Link> : <Link className="text-primary underline" to="/login">Log in to continue checkout</Link>}.</p>}
-            </form>
+            <>
+              <p className="signup-price">14 days free, then <strong>$99/month per location.</strong></p>
+              <p className="signup-terms">No setup fee. Card required. Cancel in the billing portal before the trial ends.</p>
+            </>
           )}
-          <p className="mt-4 text-sm text-muted-foreground">
-            Already have an account? <Link to="/login" className="text-primary">Log in</Link>
-          </p>
-          <p className="mt-6 text-xs text-muted-foreground leading-relaxed">
-            By continuing you agree to the <Link to="/terms" className="underline">Terms</Link> and <Link to="/privacy" className="underline">Privacy Policy</Link> (drafts).
-          </p>
         </section>
+        {checkoutComingSoon ? (
+          <a href="mailto:hello@dgtldental.com" className="signup-contact">Email hello@dgtldental.com</a>
+        ) : (
+          <form onSubmit={onSubmit} className="signup-form" aria-label="Create your account">
+            <div className="signup-fields">
+              <Field label="Your name" autoComplete="name" maxLength={80} minLength={2} value={form.fullName} onChange={(value) => set("fullName", value)} />
+              <Field label="Practice name" autoComplete="organization" maxLength={FIELD_LIMITS.name} minLength={2} value={form.practiceName} onChange={(value) => set("practiceName", value)} />
+              <Field label="Email" autoComplete="email" maxLength={FIELD_LIMITS.email} value={form.email} onChange={(value) => set("email", value)} type="email" />
+              <Field label="Office phone" autoComplete="tel" maxLength={FIELD_LIMITS.phone} value={form.phone} onChange={(value) => set("phone", value)} type="tel" />
+              <Field label="Password" autoComplete="new-password" maxLength={FIELD_LIMITS.password} minLength={8} hint="At least 8 characters" value={form.password} onChange={(value) => set("password", value)} type="password" />
+            </div>
+            {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
+            <Button type="submit" className="w-full" disabled={busy || recovery !== null}>
+              {busy ? "Starting checkout…" : recovery ? "Account created" : "Continue to secure checkout"}
+            </Button>
+            {!busy && recovery && <p className="text-sm">Your account is saved. {recovery === "dashboard" ? <Link className="text-primary underline" to="/dashboard?checkout=resume">Continue checkout from your dashboard</Link> : <Link className="text-primary underline" to="/login">Log in to continue checkout</Link>}.</p>}
+            <p className="signup-legal">By continuing, you agree to the <Link to="/terms">Terms</Link> and <Link to="/privacy">Privacy Policy</Link> (drafts).</p>
+          </form>
+        )}
       </div>
     </AppShell>
   );
 }
-
-function Field({ label, value, onChange, type = "text", maxLength, autoComplete }: { label: string; value: string; maxLength: number; onChange: (value: string) => void; type?: string; autoComplete?: string }) {
+ 
+function Field({ label, value, onChange, type = "text", maxLength, minLength, autoComplete, hint }: { label: string; value: string; maxLength: number; minLength?: number; onChange: (value: string) => void; type?: string; autoComplete?: string; hint?: string }) {
   const id = label.toLowerCase().replace(/[^a-z]+/g, "-");
   return (
-    <div className="space-y-1.5">
+    <div className={`signup-field ${type === "password" ? "signup-password" : ""}`}>
       <Label htmlFor={id}>{label}</Label>
-      <CountedInput id={id} required maxLength={maxLength} value={value} type={type} autoComplete={autoComplete} onChange={(event) => onChange(event.target.value)} />
+      <Input id={id} required minLength={minLength} maxLength={maxLength} value={value} type={type} autoComplete={autoComplete} aria-describedby={hint ? id + "-hint" : undefined} onChange={(event) => onChange(event.target.value)} />
+      {hint && <span id={id + "-hint"} className="signup-hint">{hint}</span>}
     </div>
   );
 }
-

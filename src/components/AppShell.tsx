@@ -2,6 +2,7 @@ import { Link, useLocation } from "react-router-dom";
 import logo from "@/assets/dgtl-logo.png";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/account";
+import "./AccountExperience.css";
 
 export function AppShell({
   children,
@@ -16,6 +17,7 @@ export function AppShell({
 }) {
   const { session, ready } = useSession();
   const { pathname } = useLocation();
+  const accountPage = ["/signup", "/login", "/reset-password"].includes(pathname);
 
   async function logout() {
     await supabase.auth.signOut();
@@ -23,31 +25,31 @@ export function AppShell({
   }
 
   return (
-    <div className={`dgtl-app dgtl-shell ${reserveBottom ? "dgtl-reserve-bottom" : ""}`}>
+    <div className={`dgtl-app dgtl-shell ${accountPage ? "dgtl-account-page" : ""} ${reserveBottom ? "dgtl-reserve-bottom" : ""}`}>
       <a className="dgtl-skip" href="#app-main">Skip to content</a>
       <header className="dgtl-shell-header">
         <div className="dgtl-shell-nav">
           <Link to="/" aria-label="DGTL homepage" className="dgtl-shell-brand"><img src={logo} alt="DGTL" /></Link>
           <nav aria-label="Navigation" className="dgtl-shell-links">
-            <Link to="/ask" className="dgtl-shell-ask">Dental Q&amp;A</Link>
+            {!accountPage && <Link to="/ask" className="dgtl-shell-ask">Dental Q&amp;A</Link>}
             {ready && session && pathname !== "/dashboard" && <Link className="dgtl-shell-cta" to="/dashboard">Dashboard</Link>}
             {ready && !session && pathname !== "/login" && <Link to="/login">Log in</Link>}
-            {ready && !session && pathname !== "/signup" && <Link className="dgtl-shell-cta" to="/signup">Free trial<span aria-hidden="true" className="dgtl-shell-arrow" /></Link>}
+            {ready && !session && !accountPage && pathname !== "/signup" && <Link className="dgtl-shell-cta" to="/signup">Free trial<span aria-hidden="true" className="dgtl-shell-arrow" /></Link>}
           </nav>
         </div>
       </header>
       <main id="app-main" className={`dgtl-shell-main ${wide ? "dgtl-shell-wide" : ""} ${document ? "dgtl-shell-document" : ""}`}>{children}</main>
       <footer className="dgtl-shell-footer">
         <div className="dgtl-shell-footer-inner">
-          <Link to="/" aria-label="DGTL homepage" className="dgtl-shell-brand"><img src={logo} alt="DGTL" /></Link>
+          {!accountPage && <Link to="/" aria-label="DGTL homepage" className="dgtl-shell-brand"><img src={logo} alt="DGTL" /></Link>}
           <nav aria-label="Footer">
-            <Link to="/ask">Dental Q&amp;A</Link>
+            {!accountPage && <Link to="/ask">Dental Q&amp;A</Link>}
             <Link to="/privacy">Privacy</Link>
             <Link to="/terms">Terms</Link>
             <a href="mailto:hello@dgtldental.com">Contact</a>
             {session && <button type="button" onClick={logout}>Log out</button>}
           </nav>
-          <p>© Good Business HQ LLC</p>
+          {!accountPage && <p>© Good Business HQ LLC</p>}
         </div>
       </footer>
     </div>
