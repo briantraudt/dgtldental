@@ -58,3 +58,48 @@
   .dgtl-account-page .signup-form { gap: 12px; }
   .dgtl-account-page .signup-login { margin-top: 14px; }
 }
+
+/* Same visual language from account creation through practice activation. */
+.dgtl-app.dgtl-workflow-page {
+  --dgtl-ink:#23313b;--dgtl-navy:#233f55;--dgtl-muted:#52616a;--dgtl-line:#dde1df;--dgtl-paper:#fcfbf8;
+  background:var(--dgtl-paper);
+}
+.dgtl-workflow-page .dgtl-shell-header{background:transparent}
+.dgtl-workflow-page .dgtl-shell-nav{max-width:1160px;height:72px;border:0}
+.dgtl-workflow-page .dgtl-shell-brand img{width:108px;mix-blend-mode:multiply}
+.dgtl-workflow-page .dgtl-shell-main{padding-top:34px;min-width:0}
+.dgtl-setup-page .dgtl-shell-main{max-width:680px;padding:32px 24px 55px}
+.dgtl-workflow-page .dgtl-shell-main h1{font-family:Georgia,"Times New Roman",serif;font-size:clamp(34px,5vw,48px);font-weight:400;line-height:1.1;letter-spacing:-.045em;text-wrap:balance}
+.dgtl-workflow-page :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]),textarea,select){background:white;border:1px solid #bdc9c4;border-radius:5px;min-height:44px;font-size:16px;max-width:100%}
+.dgtl-workflow-page button[class*="bg-primary"]{background:var(--dgtl-navy);border-radius:5px;min-height:45px}
+.dgtl-workflow-page button[class*="bg-primary"]:hover:not(:disabled){background:#31576f}
+.dgtl-workflow-page button[class*="border-input"]{border-radius:5px;min-height:44px}
+.dgtl-workflow-page .setup-progress-label{font-size:13px;color:var(--dgtl-muted);margin-bottom:8px}
+.dgtl-workflow-page .setup-progress{width:100%;height:4px;display:block;border:none;margin:0 0 22px;accent-color:var(--dgtl-navy);border-radius:3px;overflow:hidden}
+.dgtl-workflow-page .setup-progress::-webkit-progress-bar{background:var(--dgtl-line)}
+.dgtl-workflow-page .setup-progress::-webkit-progress-value{background:var(--dgtl-navy)}
+.dgtl-workflow-page .setup-step-select{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:22px;padding-bottom:13px;border-bottom:1px solid var(--dgtl-line);font-size:13px;color:var(--dgtl-muted)}
+.dgtl-workflow-page .setup-step-select select{padding:7px 10px;font-size:14px;min-width:120px}
+.dgtl-workflow-page .setup-import:not(.hidden){display:flex;align-items:start;gap:8px}
+.dgtl-workflow-page .setup-import button{flex-shrink:0}
+.dgtl-workflow-page .setup-actions{border-top:1px solid var(--dgtl-line);padding-top:20px;margin-top:28px}
+.dgtl-workflow-page .setup-buttons{display:flex;gap:10px;justify-content:flex-end}
+.dgtl-workflow-page .setup-buttons button:last-child{flex:1;min-height:49px}
+.dgtl-workflow-page .setup-save{display:flex;align-items:center;justify-content:space-between;margin-top:14px;min-height:32px}
+.dgtl-workflow-page .dgtl-shell-footer-inner{justify-content:center}
+.dgtl-workflow-page .dgtl-shell-footer nav{justify-content:center}
+.dgtl-workflow-page .install-flow{max-width:730px}
+.dgtl-workflow-page .install-section{border-top:1px solid var(--dgtl-line);padding-top:20px;margin-top:22px}
+.dgtl-workflow-page .install-section h2{font-size:20px;letter-spacing:-.025em;font-weight:600}
+.dgtl-workflow-page .install-buttons{display:flex;flex-wrap:wrap;align-items:center;gap:9px}
+.dgtl-workflow-page .install-section pre{background:white;border:1px solid #bdc9c4;border-radius:5px;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:600px){
+  .dgtl-workflow-page .dgtl-shell-nav{height:60px}
+  .dgtl-workflow-page .dgtl-shell-brand img{width:96px}
+  .dgtl-setup-page .dgtl-shell-main{padding:20px 20px 38px}
+  .dgtl-workflow-page .setup-import:not(.hidden){flex-direction:column}
+  .dgtl-workflow-page .setup-import>div,.dgtl-workflow-page .setup-import>button{width:100%}
+  .dgtl-workflow-page [role=tablist]{width:100%;overflow-x:auto;justify-content:flex-start}
+  .dgtl-workflow-page .dgtl-actionbar>div{flex-wrap:wrap}
+  .dgtl-workflow-page .dgtl-actionbar>div>div{flex-wrap:wrap}
+}

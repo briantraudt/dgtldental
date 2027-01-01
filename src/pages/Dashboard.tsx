@@ -58,7 +58,11 @@ export default function Dashboard() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
-  const [tab, setTab] = useState(() => resumeCheckout ? "billing" : "leads");
+  const defaultTab = resumeCheckout ? "billing" : "leads";
+  const installRequested = params.get("tab") === "install";
+  const [tab, setTab] = useState(() => !resumeCheckout && installRequested ? "install" : defaultTab);
+  const [loadError, setLoadError] = useState("");
+  const [installBusy, setInstallBusy] = useState("");
   const [week, setWeek] = useState<HourDay[]>(() => weekFromHoursText(""));
   const [profile, setProfile] = useState<OfficeProfile>(() => emptyProfile());
   const [previewQuestion, setPreviewQuestion] = useState("Are you open on Saturday?");
@@ -87,17 +91,16 @@ export default function Dashboard() {
         return;
       }
       const db = practiceDb();
-    const { data: row } = await db
+    const { data: row, error: clinicError } = await db
       .from("clinics")
       .select("*")
       .eq("user_id", data.session.user.id)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    if (!row) {
-      navigate("/signup");
-      return;
-    }
+    if (cancelled) return;
+    if (clinicError || !row) { setLoadError(clinicError ? "Could not load your practice. Please retry." : "No practice is linked to this account. Contact support."); return; }
+    setLoadError("");
     const clinicRow = row as Clinic;
     const month = new Date();
     const monthKey = `${month.getUTCFullYear()}-${String(month.getUTCMonth() + 1).padStart(2, "0")}-01`;
@@ -131,7 +134,7 @@ export default function Dashboard() {
     setUsage(Number((usageRes.data as { message_count?: number } | null)?.message_count || 0));
     setQa((qaRes.data || []) as Qa[]);
     }
-    load();
+    void load().catch(() => { if (!cancelled) setLoadError("Could not load your practice. Please retry."); });
     return () => {
       cancelled = true;
     };
@@ -139,7 +142,8 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (resumeCheckout) setTab("billing");
-  }, [resumeCheckout]);
+    else if (installRequested) setTab("install");
+  }, [resumeCheckout, installRequested]);
 
   const snippet = clinic
     ? `<script src="${window.location.origin}/widget.js" data-clinic-id="${clinic.clinic_id}" async></script>`
@@ -215,6 +219,7 @@ export default function Dashboard() {
       hours: form.hours,
       services,
     });
+    if (live && !["active", "trialing"].includes(clinic.subscription_status || "")) { setError("Complete billing before activating your chat."); return; }
     if (live && issues.length > 0) {
       setError(issueSummary(issues.length));
       return;
@@ -300,25 +305,30 @@ export default function Dashboard() {
   }
 
   async function previewChat() {
+    if (installBusy || !previewQuestion.trim()) return;
+    setInstallBusy("preview"); setInstallNote(""); setPreviewReply("");
     try {
       const result = await api<{ reply: string }>("/api/self-service", { action: "preview-chat", message: previewQuestion });
       setPreviewReply(result.reply);
     } catch (err) {
       setInstallNote(err instanceof Error ? err.message : "Preview failed.");
-    }
+    } finally { setInstallBusy(""); }
   }
 
   async function checkInstall() {
+    if (installBusy) return;
+    setInstallBusy("check"); setInstallNote("");
     try {
       const result = await api<{ installed: boolean }>("/api/self-service", { action: "install-check" });
       setInstallNote(result.installed ? "The chat script was found on your website." : "The chat script was not found on your website yet.");
     } catch (err) {
       setInstallNote(err instanceof Error ? err.message : "Could not check the website.");
-    }
+    } finally { setInstallBusy(""); }
   }
 
   async function sendTestLead() {
-    if (!clinic) return;
+    if (!clinic || installBusy) return;
+    setInstallBusy("lead"); setInstallNote("");
     try {
       const result = await api<{ email: string }>("/api/widget/lead", {
         clinicId: clinic.clinic_id,
@@ -329,16 +339,18 @@ export default function Dashboard() {
       setInstallNote(result.email === "sent" ? "Test lead email sent." : `Test lead saved. Email: ${result.email}`);
     } catch (err) {
       setInstallNote(err instanceof Error ? err.message : "Could not send a test lead.");
-    }
+    } finally { setInstallBusy(""); }
   }
 
   async function sendReminder() {
+    if (installBusy) return;
+    setInstallBusy("reminder"); setInstallNote("");
     try {
       const result = await api<{ email: string }>("/api/self-service", { action: "setup-reminder" });
       setInstallNote(result.email === "sent" ? "Setup reminder emailed." : "Could not email the reminder.");
     } catch (err) {
       setInstallNote(err instanceof Error ? err.message : "Could not email the reminder.");
-    }
+    } finally { setInstallBusy(""); }
   }
 
   async function logout() {
@@ -347,7 +359,7 @@ export default function Dashboard() {
   }
 
   if (!clinic) {
-    return <AppShell wide><p className="text-muted-foreground">Loading your office…</p></AppShell>;
+    return <AppShell><h1>Your practice</h1>{loadError ? <><p className="mt-4 text-destructive" role="alert">{loadError}</p><div className="mt-4 flex flex-wrap gap-3"><Button onClick={() => { setLoadError(""); setVersion(value => value + 1); }}>Try again</Button><a href="mailto:hello@dgtldental.com" className="text-primary self-center">Contact support</a></div></> : <p className="mt-4 text-muted-foreground" role="status">Loading your office…</p>}</AppShell>;
   }
 
   const active = clinic.subscription_status === "trialing" || clinic.subscription_status === "active";
@@ -390,7 +402,7 @@ export default function Dashboard() {
         <p className="mt-4 text-sm">Your knowledge base is still a placeholder. <Link className="text-primary" to="/onboarding">Finish setup</Link>.</p>
       )}
 
-      <div className="mt-6">
+      {tab === "knowledge" && <div className="mt-6">
         <CoverageMeter input={{
           name: form.name,
           phone: form.phone,
@@ -403,12 +415,12 @@ export default function Dashboard() {
           about: form.about,
           profile,
         }} />
-      </div>
-      <div className="dgtl-practice-metrics mt-6 grid sm:grid-cols-3">
+      </div>}
+      {(tab === "leads" || tab === "chats") && <div className="dgtl-practice-metrics mt-6 grid sm:grid-cols-3">
         <Stat label="Subscription" value={clinic.subscription_status || "incomplete"} detail={clinic.trial_ends_at ? `Trial ends ${new Date(clinic.trial_ends_at).toLocaleDateString()}` : "$99/month after trial"} />
         <Stat label="Messages this month" value={String(usage)} detail="Counted when the widget replies" />
         <Stat label="Leads" value={String(leads.length)} detail="Name, contact, and reason" />
-      </div>
+      </div>}
 
       <Tabs value={tab} onValueChange={setTab} className="mt-8">
         <TabsList>
@@ -496,29 +508,34 @@ export default function Dashboard() {
           </ul>
         </TabsContent>
 
-        <TabsContent value="install" className="mt-4 space-y-3">
-          <p className="text-sm text-muted-foreground">Paste this once, before the closing body tag on your site. It only answers while the trial or subscription is active.</p>
-          <pre className="overflow-auto rounded-xl bg-secondary p-4 text-xs">{snippet}</pre>
-          <Button type="button" variant="outline" onClick={() => navigator.clipboard.writeText(snippet)}>Copy snippet</Button>
-          <p className="text-sm">
-            <Link className="text-primary" to={`/widget-test?clinic=${clinic.clinic_id}`}>Open a test page with the widget</Link>
-          </p>
-          <div className="rounded-xl border border-border p-4 space-y-3">
-            <h2 className="text-lg font-medium">Preview and go-live checklist</h2>
-            {knowledgeIssues.length === 0 ? <p className="text-sm">Required fields are filled.</p> : <p className="text-sm text-destructive">{issueSummary(knowledgeIssues.length)}</p>}
-            <p className="text-sm">Consents, a test lead, and seeing the script on your site are still recommended before you rely on the chat.</p>
-            <div className="flex gap-2">
-              <CountedInput maxLength={FIELD_LIMITS.preview} value={previewQuestion} onChange={(event) => setPreviewQuestion(event.target.value)} placeholder="Are you open Saturday?" />
-              <Button type="button" variant="outline" onClick={previewChat}>Preview</Button>
-            </div>
-            {previewReply && <p className="text-sm">{previewReply}</p>}
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" onClick={checkInstall}>Check my website</Button>
-              <Button type="button" variant="outline" onClick={sendTestLead}>Send a test lead</Button>
-              <Button type="button" variant="outline" onClick={sendReminder}>Email me what's left</Button>
-            </div>
-            {installNote && <p className="text-sm">{installNote}</p>}
-          </div>
+        <TabsContent value="install" className="mt-5 install-flow">
+          <h2 className="text-xl font-medium">Test and install DGTL</h2>
+          <p className="mt-2 text-sm text-muted-foreground">Make sure the chat works for your practice, then add it to your website.</p>
+          {(!active || !clinic.onboarding_complete || (clinic.setup && !clinic.setup.live)) ? (
+            <div className="install-section space-y-3"><p className="text-sm">{!active ? "Complete billing to start your trial." : "Finish practice setup before installing the chat."}</p><Link className="text-primary underline" to={!active ? "/dashboard?checkout=resume" : "/onboarding"}>{!active ? "Review billing" : "Finish setup"}</Link></div>
+          ) : <>
+            <section className="install-section space-y-3">
+              <h2>Test your assistant</h2>
+              <Label htmlFor="preview-question">Ask a patient question</Label>
+              <div className="flex flex-wrap gap-2">
+                <CountedInput id="preview-question" className="min-w-0 flex-1" maxLength={FIELD_LIMITS.preview} value={previewQuestion} onChange={(event) => setPreviewQuestion(event.target.value)} />
+                <Button type="button" disabled={Boolean(installBusy) || !previewQuestion.trim()} onClick={previewChat}>{installBusy === "preview" ? "Checking…" : "Test answer"}</Button>
+              </div>
+              {previewReply && <p className="text-sm whitespace-pre-wrap" role="status">{previewReply}</p>}
+              <div className="install-buttons"><Link className="text-primary underline text-sm" to={`/widget-test?clinic=${encodeURIComponent(clinic.clinic_id)}`}>Try the live widget</Link><Button type="button" variant="outline" disabled={Boolean(installBusy)} onClick={sendTestLead}>{installBusy === "lead" ? "Sending…" : "Send a test lead"}</Button></div>
+            </section>
+            <section className="install-section space-y-3">
+              <h2>Add to your website</h2>
+              <p className="text-sm text-muted-foreground">Paste this code once, just before the closing body tag. You can also send it to your website manager.</p>
+              <pre className="p-4 text-xs">{snippet}</pre>
+              <div className="install-buttons">
+                <Button type="button" onClick={async () => { try { await navigator.clipboard.writeText(snippet); setInstallNote("Code copied."); } catch { setInstallNote("Copy the code manually from the box above."); } }}>Copy code</Button>
+                <Button type="button" variant="outline" disabled={Boolean(installBusy)} onClick={checkInstall}>{installBusy === "check" ? "Checking…" : "Check my website"}</Button>
+                <Button type="button" variant="outline" disabled={Boolean(installBusy)} onClick={sendReminder}>{installBusy === "reminder" ? "Sending…" : "Email setup reminder"}</Button>
+              </div>
+            </section>
+          </>}
+          {installNote && <p className="mt-4 text-sm" role="status">{installNote}</p>}
         </TabsContent>
 
         <TabsContent value="billing" className="mt-4 space-y-3">

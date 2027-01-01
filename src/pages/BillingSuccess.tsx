@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/AppShell";
 import { api } from "@/lib/api";
 import { trackSignupFunnel } from "@/lib/tracking";
@@ -13,7 +14,7 @@ export default function BillingSuccess() {
     const sessionId = params.get("session_id");
     if (!sessionId) {
       void trackSignupFunnel("checkout_confirm_missing");
-      setMessage("Missing checkout session.");
+      setMessage("We don’t have a checkout confirmation yet. Review billing to continue.");
       return;
     }
     let current = true;
@@ -23,7 +24,7 @@ export default function BillingSuccess() {
         if (!current) return;
         if (!checkoutConfirmationReady(result)) {
           void trackSignupFunnel("checkout_confirm_unready");
-          setMessage("Your trial or subscription is not confirmed yet. Refresh this page to check again, or review billing in your dashboard.");
+          setMessage("Your trial or subscription is not confirmed yet. Check again or review billing in your dashboard.");
           return;
         }
         await trackSignupFunnel("checkout_confirmed");
@@ -39,9 +40,9 @@ export default function BillingSuccess() {
 
   return (
     <AppShell>
-      <h1 className="text-3xl font-light tracking-tight">Trial checkout</h1>
+      <h1 className="text-3xl font-light tracking-tight">Confirm your trial</h1>
       <p className="mt-4 text-muted-foreground" role="status">{message}</p>
-      <Link to="/dashboard?checkout=resume" className="mt-6 inline-block text-primary text-sm">Review billing in your dashboard</Link>
+      <div className="mt-6 flex flex-wrap items-center gap-4">{message !== "Confirming your trial…" && params.get("session_id") && <Button type="button" onClick={() => window.location.reload()}>Check again</Button>}<Link to="/dashboard?checkout=resume" className="text-primary text-sm underline">Review billing in your dashboard</Link></div>
     </AppShell>
   );
 }

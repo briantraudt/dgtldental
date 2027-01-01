@@ -34,7 +34,7 @@ export async function pathAfterLogin(): Promise<string> {
   const { data } = await supabase.auth.getSession();
   const userId = data.session?.user.id;
   if (!userId) return "/login";
-  const { data: clinic } = await practiceDb()
+  const { data: clinic, error } = await practiceDb()
     .from("clinics")
     .select("onboarding_complete,subscription_status")
     .eq("user_id", userId)
@@ -43,6 +43,8 @@ export async function pathAfterLogin(): Promise<string> {
     .maybeSingle();
   const row = clinic as { onboarding_complete?: boolean; subscription_status?: string | null } | null;
   if (row?.subscription_status === "incomplete") return "/dashboard?checkout=resume";
-  if (!row || !row.onboarding_complete) return "/onboarding";
+  if (error || !row) return "/dashboard";
+  if (!["active", "trialing"].includes(row.subscription_status || "")) return "/dashboard?checkout=resume";
+  if (!row.onboarding_complete) return "/onboarding";
   return "/dashboard";
 }

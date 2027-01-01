@@ -25,12 +25,11 @@ export default function WidgetTest() {
 
   return (
     <AppShell>
-      <h1 className="text-3xl font-light tracking-tight">Test page for your widget</h1>
+      <h1 className="text-3xl font-light tracking-tight">Test your assistant</h1>
       <p className="mt-3 text-muted-foreground leading-relaxed">
-        This stands in for a practice website. The chat button uses the same one-line snippet you paste on your own site.
-        {clinicId ? ` Clinic ${clinicId}.` : " Add ?clinic= to the address."}
+        {clinicId ? "This is the same chat that will appear on your practice’s website." : "Open this test from your dashboard to preview your practice chat."}
       </p>
-      <p className="mt-6 text-sm">Try asking for the hours, whether you take Delta Dental, and where the office is. Then leave a name and phone.</p>
+      <p className="mt-6 text-sm">Try asking about office hours, accepted insurance, or how to book. Use only sample contact details if testing a callback request.</p>
     </AppShell>
   );
 }

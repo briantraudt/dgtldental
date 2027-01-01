@@ -14,7 +14,7 @@ export function officeIssues(office: {
   services: string[];
 }): OfficeIssue[] {
   const issues: OfficeIssue[] = [];
-  if (!office.name.trim()) issues.push({ field: "name", message: "Please add your practice name." });
+  if (office.name.trim().length < 2) issues.push({ field: "name", message: "Please add your practice name." });
 
   const digits = office.phone.replace(/\D/g, "");
   const ten = digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
@@ -26,7 +26,7 @@ export function officeIssues(office: {
     issues.push({ field: "address", message: "Add a ZIP code to the address." });
   }
 
-  if (!office.hours.trim()) issues.push({ field: "hours", message: "We couldn't find your hours — please add them." });
+  if (office.hours.trim().length < 2) issues.push({ field: "hours", message: "We couldn't find your hours — please add them." });
   if (office.services.length === 0) issues.push({ field: "services", message: "Add at least one service." });
   return issues;
 }

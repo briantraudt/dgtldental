@@ -18,17 +18,7 @@ import { WIZARD_STEPS } from "@/lib/coverage";
 import { emptyProfile, profileFromUnknown, type OfficeProfile } from "@/lib/office-profile";
 import { practiceDb } from "@/lib/practice-db";
 
-type Draft = {
-  name: string;
-  phone: string;
-  address: string;
-  hours: string;
-  services: string[];
-  insurance: string[];
-  directions: string;
-  bookingNote: string;
-  about: string;
-};
+import { createOnboardingSaveQueue, type Draft } from "@/lib/onboarding-save";
 
 const empty: Draft = {
   name: "",
@@ -57,6 +47,9 @@ export default function Onboarding() {
   const [status, setStatus] = useState("");
   const [url, setUrl] = useState("");
   const [draft, setDraft] = useState<Draft>(empty);
+  const [servicesText, setServicesText] = useState("");
+  const [insuranceText, setInsuranceText] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -73,50 +66,27 @@ export default function Onboarding() {
   const dirtyRef = useRef(dirty);
   const clinicRef = useRef("");
   const profileRef = useRef(profile);
-  const saveQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const saveQueue = useRef(createOnboardingSaveQueue(
+    async (id, update) => {
+      const { error } = await practiceDb().from("clinics").update(update).eq("clinic_id", id);
+      return error ? error.message || "Could not save. Try again." : null;
+    },
+    async (id) => {
+      const { error } = await (supabase as unknown as {
+        rpc: (fn: string, args: { p_clinic_id: string }) => Promise<{ error: { message: string } | null }>;
+      }).rpc("set_practice_live", { p_clinic_id: id });
+      return error ? error.message || "Could not turn the chat on." : null;
+    },
+  ));
+  const revisionRef = useRef(0);
   draftRef.current = draft;
   urlRef.current = url;
   dirtyRef.current = dirty;
   clinicRef.current = clinicId;
   profileRef.current = profile;
 
-  function persist(next: Draft, website: string, live: boolean): Promise<string | null> {
-    const job = saveQueue.current.then(async () => {
-      const id = clinicRef.current;
-      if (!id) return "Still loading your office.";
-      const issues = officeIssues(next);
-      const update: Record<string, unknown> = {
-        name: next.name,
-        phone: next.phone,
-        address: next.address,
-        office_hours: next.hours,
-        services_offered: next.services,
-        insurance_accepted: next.insurance,
-        directions: next.directions,
-        booking_note: next.bookingNote || [profileRef.current.booking.method, profileRef.current.booking.url, profileRef.current.booking.cancelNote].filter(Boolean).join(". "),
-        about: next.about,
-        emergency_instructions: profileRef.current.emergency.instructions || undefined,
-        profile: profileRef.current,
-        website_url: website,
-        updated_at: new Date().toISOString(),
-      };
-      if (live) update.onboarding_complete = true;
-      else if (issues.length > 0) update.onboarding_complete = false;
-      const { error: updateError } = await practiceDb()
-        .from("clinics")
-        .update(update)
-        .eq("clinic_id", id);
-      if (updateError) return updateError.message || "Could not save. Try again.";
-      if (live) {
-        const { error: liveError } = await (supabase as unknown as {
-          rpc: (fn: string, args: { p_clinic_id: string }) => Promise<{ error: { message: string } | null }>;
-        }).rpc("set_practice_live", { p_clinic_id: id });
-        if (liveError) return liveError.message || "Could not turn the chat on.";
-      }
-      return null;
-    });
-    saveQueue.current = job.then(() => undefined, () => undefined);
-    return job;
+  function persist(next: Draft, website: string, live: boolean, snapshotProfile = profileRef.current): Promise<string | null> {
+    return saveQueue.current({ clinicId: clinicRef.current, draft: next, website, profile: snapshotProfile, live });
   }
 
   useEffect(() => {
@@ -125,7 +95,7 @@ export default function Onboarding() {
         navigate("/login");
         return;
       }
-      const { data: clinicData } = await practiceDb()
+      const { data: clinicData, error: clinicError } = await practiceDb()
         .from("clinics")
         .select("*")
         .eq("user_id", data.session.user.id)
@@ -148,8 +118,8 @@ export default function Onboarding() {
         emergency_instructions?: string | null;
         profile?: unknown;
       } | null;
-      if (!clinic) {
-        navigate("/signup");
+      if (clinicError || !clinic) {
+        setLoadError(clinicError ? "We couldn’t load your practice. Please retry." : "No practice is linked to this account. Contact us for help.");
         return;
       }
       setClinicId(clinic.clinic_id);
@@ -166,6 +136,8 @@ export default function Onboarding() {
         bookingNote: shown(clinic.booking_note),
         about: shown(clinic.about),
       });
+      setServicesText((clinic.services_offered || []).map(shown).filter(Boolean).join(", "));
+      setInsuranceText((clinic.insurance_accepted || []).map(shown).filter(Boolean).join(", "));
       const loadedProfile = profileFromUnknown(clinic.profile);
       if (!loadedProfile.emergency.instructions && clinic.emergency_instructions) {
         loadedProfile.emergency.instructions = shown(clinic.emergency_instructions);
@@ -174,13 +146,15 @@ export default function Onboarding() {
       setStep(Math.min(Math.max(loadedProfile.setupStep || 0, 0), WIZARD_STEPS.length - 1));
       setWeek(weekFromHoursText(shown(clinic.office_hours)));
       setHydrated(true);
-    });
+    }).catch(() => setLoadError("We couldn’t load your practice. Please retry."));
   }, [navigate]);
 
   useEffect(() => {
-    if (!hydrated || !dirty || !clinicId) return;
+    if (!hydrated || !dirty || !clinicId || busy) return;
     const timer = window.setTimeout(async () => {
+      const revision = revisionRef.current;
       const failure = await persist(draftRef.current, urlRef.current, false);
+      if (revision !== revisionRef.current) return;
       if (failure) {
         setError(failure);
         setSaved(false);
@@ -188,10 +162,11 @@ export default function Onboarding() {
       }
       setError("");
       setSaved(true);
+      dirtyRef.current = false;
       setDirty(false);
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [draft, url, dirty, hydrated, clinicId]);
+  }, [draft, url, profile, dirty, hydrated, clinicId, busy]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -208,7 +183,9 @@ export default function Onboarding() {
       event.preventDefault();
       event.stopPropagation();
       void (async () => {
+        const revision = revisionRef.current;
         const failure = await persist(draftRef.current, urlRef.current, false);
+        if (revision !== revisionRef.current) return;
         if (failure && !window.confirm("These details could not be saved. Leave anyway?")) return;
         dirtyRef.current = false;
         window.removeEventListener("beforeunload", onBeforeUnload);
@@ -223,14 +200,28 @@ export default function Onboarding() {
     };
   }, [dirty]);
 
-  function changeDraft(next: Draft) {
-    setDraft(next);
+  function markDirty() {
+    revisionRef.current += 1;
+    dirtyRef.current = true;
     setDirty(true);
     setSaved(false);
   }
 
+  function changeDraft(next: Draft) {
+    draftRef.current = next;
+    setDraft(next);
+    markDirty();
+  }
+
+  function changeProfile(next: OfficeProfile) {
+    profileRef.current = next;
+    setProfile(next);
+    markDirty();
+  }
+
   async function scrape(event: React.FormEvent) {
     event.preventDefault();
+    if (busy || !hydrated) return;
     setBusy(true);
     setError("");
     try {
@@ -249,16 +240,22 @@ export default function Onboarding() {
       setDiffs(nextDiffs);
       setFindings(result.draft.findings || []);
       if (!draft.hours.trim()) setWeek(weekFromHoursText(next.hours));
-      setProfile((current) => ({
+      const current = profileRef.current;
+      const importedProfile = {
         ...current,
         contact: {
           textPhone: current.contact.textPhone || result.draft.textPhone || "",
           email: current.contact.email || result.draft.email || "",
         },
         booking: { ...current.booking, url: current.booking.url || result.draft.bookingUrl || "" },
-      }));
-      setDraft(next);
-      const failure = await persist(next, url, false);
+      };
+      changeProfile(importedProfile);
+      changeDraft(next);
+      setServicesText(next.services.join(", "));
+      setInsuranceText(next.insurance.join(", "));
+      const revision = revisionRef.current;
+      const failure = await persist(next, url, false, importedProfile);
+      if (revision !== revisionRef.current) return;
       setFound({
         name: Boolean(next.name.trim()),
         phone: Boolean(next.phone.trim()),
@@ -272,6 +269,7 @@ export default function Onboarding() {
         setError(failure);
         return;
       }
+      dirtyRef.current = false;
       setDirty(false);
       setSaved(true);
     } catch (err) {
@@ -283,6 +281,7 @@ export default function Onboarding() {
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
+    if (busy || !hydrated || step !== WIZARD_STEPS.length - 1 || !active) return;
     setBusy(true);
     setError("");
     if (officeIssues(draft).length > 0) {
@@ -299,8 +298,9 @@ export default function Onboarding() {
       return;
     }
     setSaved(true);
+    dirtyRef.current = false;
     setDirty(false);
-    navigate("/dashboard");
+    navigate("/dashboard?tab=install");
   }
 
   const active = status === "trialing" || status === "active";
@@ -329,19 +329,36 @@ export default function Onboarding() {
     if (control instanceof HTMLElement) control.focus({ preventScroll: true });
   }, [hydrated, step, focusId, requestedStep]);
 
-  function moveStep(next: number) {
+  async function moveStep(next: number) {
+    if (busy || !hydrated) return;
     const bounded = Math.min(Math.max(next, 0), WIZARD_STEPS.length - 1);
-    setStep(bounded);
-    setProfile((current) => ({ ...current, setupStep: bounded }));
-    setDirty(true);
-    setSaved(false);
+    const nextProfile = { ...profileRef.current, setupStep: bounded };
+    setBusy(true);
+    setError("");
+    changeProfile(nextProfile);
+    const revision = revisionRef.current;
+    const failure = await persist(draftRef.current, urlRef.current, false, nextProfile);
+    if (revision === revisionRef.current) {
+      if (failure) { changeProfile({ ...nextProfile, setupStep: step }); setError(failure); }
+      else {
+        dirtyRef.current = false;
+        setDirty(false);
+        setSaved(true);
+        setStep(bounded);
+        window.scrollTo({ top: 0, behavior: "auto" });
+      }
+    }
+    setBusy(false);
   }
 
   async function saveDraft() {
+    if (busy || !hydrated) return;
     setBusy(true);
     setError("");
-    const failure = await persist(draft, url, false);
+    const revision = revisionRef.current;
+    const failure = await persist(draftRef.current, urlRef.current, false);
     setBusy(false);
+    if (revision !== revisionRef.current) return;
     if (failure) {
       setSaved(false);
       setDirty(true);
@@ -349,59 +366,49 @@ export default function Onboarding() {
       return;
     }
     setSaved(true);
+    dirtyRef.current = false;
     setDirty(false);
   }
 
+  if (!hydrated) return <AppShell><h1>Set up your practice</h1>{loadError ? <><p className="mt-4 text-sm text-destructive" role="alert">{loadError}</p><div className="mt-5 flex flex-wrap gap-3"><Button onClick={() => window.location.reload()}>Try again</Button><a className="text-primary self-center" href="mailto:hello@dgtldental.com">Contact support</a></div></> : <p className="mt-4 text-muted-foreground" role="status">Loading your practice…</p>}</AppShell>;
+
   return (
-    <AppShell reserveBottom>
-      <h1 className="text-3xl font-light tracking-tight">Teach DGTL about your office</h1>
-      <p className="mt-3 text-muted-foreground leading-relaxed">
-        Paste your website. We'll read the public page and fill in hours, services, location, phone, and insurance. Correct anything that's wrong before patients see it.
-      </p>
-      {!active && (
-        <p className="mt-4 rounded-xl border border-border bg-secondary px-4 py-3 text-sm">
-          Checkout isn't finished yet, so the chat widget stays off. <Link to="/dashboard" className="text-primary">Return to the dashboard</Link> to start the trial.
-        </p>
-      )}
-      <div className="mt-4">
-        <CoverageMeter input={{ ...draft, profile }} />
+    <AppShell>
+      <div className="setup-heading">
+        <p className="setup-progress-label">Step {step + 1} of {WIZARD_STEPS.length}</p>
+        <progress className="setup-progress" value={step + 1} max={WIZARD_STEPS.length} aria-label="Practice setup progress" />
+        <h1>{["Import your website", "Practice basics", "Location and hours", "Patients and services", "Insurance", "Booking", "Chat preferences", "Review and activate"][step]}</h1>
+        <p className="mt-3 text-muted-foreground leading-relaxed">{["Import public information from your website, or enter it yourself.", "Confirm how patients can contact your practice.", "Add where and when patients can visit.", "Tell DGTL which patients and services your office supports.", "Help patients understand the insurance you accept.", "Set up the way patients request an appointment.", "Choose how your team receives requests.", "Confirm your information before your chat goes live."][step]}</p>
       </div>
-      <div className="dgtl-wizard-nav mt-4 flex flex-wrap gap-1 text-sm">
-        {WIZARD_STEPS.map((label, index) => (
-          <button key={label} type="button" aria-current={step === index ? "step" : undefined} onClick={() => moveStep(index)} className={step === index ? "font-medium text-foreground" : "text-muted-foreground"}>
-            {index + 1}. {label}
-          </button>
-        ))}
-      </div>
-      <form onSubmit={scrape} className={`mt-6 flex gap-2 ${step === 0 ? "" : "hidden"}`}>
+      {!active && <p className="mt-4 text-sm text-muted-foreground" role="status">Complete checkout before going live. <Link to="/dashboard?checkout=resume" className="text-primary underline">Review billing</Link></p>}
+      <label className="setup-step-select"><span>Jump to a step</span><select value={step} disabled={busy} onChange={(event) => void moveStep(Number(event.target.value))}>{WIZARD_STEPS.map((label, index) => <option key={label} value={index}>{index + 1}. {label}</option>)}</select></label>
+      <form onSubmit={scrape} className={`setup-import mt-6 ${step === 0 ? "" : "hidden"}`}>
         <div className="min-w-0 flex-1">
           <CountedInput
+            aria-label="Practice website"
             type="url"
+            disabled={busy}
             required
             maxLength={FIELD_LIMITS.website}
             placeholder="https://your-office.com"
             value={url}
             onChange={(event) => {
+              urlRef.current = event.target.value;
               setUrl(event.target.value);
-              setDirty(true);
-              setSaved(false);
+              markDirty();
             }}
           />
         </div>
-        <Button type="submit" disabled={busy || !clinicId}>Read site</Button>
+        <Button type="submit" disabled={busy || !clinicId}>{busy ? "Reading…" : "Import website"}</Button>
       </form>
-      <p className="mt-2 text-xs text-muted-foreground">
-        No website yet? Try the sample office: <a className="text-primary" href="/sample-practice.html" target="_blank" rel="noreferrer">{window.location.origin}/sample-practice.html</a>
-      </p>
-      {issues.length > 0 && (
-        <p className="mt-4 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert">
-          {issueSummary(issues.length)}
-        </p>
+      {step === 0 && <p className="mt-3 text-sm text-muted-foreground">No website? Continue to enter the details manually.</p>}
+      {step === 7 && issues.length > 0 && (
+        <div className="mt-5 rounded-lg border border-border p-4" role="alert"><p className="font-medium">{issueSummary(issues.length)}</p><ul className="mt-2 space-y-1 text-sm">{issues.map(issue => <li key={issue.field}><button className="text-primary underline" type="button" onClick={() => void moveStep(issue.field === "services" ? 3 : issue.field === "address" || issue.field === "hours" ? 2 : 1)}>{issue.message}</button></li>)}</ul></div>
       )}
       {error && <p className="mt-3 text-sm text-destructive" role="alert">{error}</p>}
-      {findings.length > 0 && (
-        <div className="mt-4 space-y-2 rounded-xl border border-border p-4">
-          <h2 className="text-lg font-medium">Confirm what we found</h2>
+      {step === 0 && findings.length > 0 && (
+        <details className="mt-4 space-y-2 rounded-lg border border-border p-4">
+          <summary className="cursor-pointer font-medium">Review imported information</summary>
           {findings.map((finding) => (
             <p key={finding.field} className="text-sm">
               <span className="font-medium">{finding.label}</span> · {Math.round(finding.confidence * 100)}% confidence
@@ -409,21 +416,21 @@ export default function Onboarding() {
               {finding.snippet && <span className="block text-muted-foreground">From the page: {finding.snippet}</span>}
             </p>
           ))}
-        </div>
+        </details>
       )}
-      {diffs.length > 0 && (
+      {step === 0 && diffs.length > 0 && (
         <div className="mt-4 space-y-3">
           {diffs.map((diff) => (
             <div key={diff.field} className="rounded-xl border border-border p-3 text-sm">
               <p className="font-medium">{diff.label} changed on the site</p>
               <p className="mt-1">Yours: {diff.current}</p>
               <p>Site: {diff.incoming}</p>
-              <Button type="button" variant="outline" className="mt-2" onClick={() => takeDiff(diff)}>Use the site version</Button>
+              <Button type="button" variant="outline" className="mt-2" disabled={busy} onClick={() => takeDiff(diff)}>Use the site version</Button>
             </div>
           ))}
         </div>
       )}
-      <form id="office-form" onSubmit={save} className="mt-8 space-y-4">
+      <form id="office-form" onSubmit={save} className="mt-6"><fieldset disabled={busy} className="space-y-4 min-w-0">
         <div className={step === 1 ? "space-y-4" : "hidden"}>
         <Text label="Practice name" maxLength={FIELD_LIMITS.name} required error={issueFor(issues, "name")} hint={found.name} value={draft.name} placeholder="Lakeside Dental" onChange={(name) => changeDraft({ ...draft, name })} />
         <Text label="Phone" maxLength={FIELD_LIMITS.phone} required error={issueFor(issues, "phone")} hint={found.phone} value={draft.phone} placeholder="(737) 315-3818" onChange={(phone) => changeDraft({ ...draft, phone })} />
@@ -432,51 +439,45 @@ export default function Onboarding() {
         <div className={step === 2 ? "space-y-4" : "hidden"}>
         <Text label="Address" maxLength={FIELD_LIMITS.address} required error={issueFor(issues, "address")} hint={found.address} value={draft.address} placeholder="Street, city, and ZIP" onChange={(address) => changeDraft({ ...draft, address })} />
         <Area label="Directions" maxLength={FIELD_LIMITS.directions} value={draft.directions} placeholder="How patients find the office" onChange={(directions) => changeDraft({ ...draft, directions })} />
-        <OfficeSections profile={profile} part="location" onChange={(next) => { setProfile(next); setDirty(true); setSaved(false); }} />
-        <HolidayEditor holidays={profile.holidays} onChange={(holidays) => { setProfile({ ...profile, holidays }); setDirty(true); setSaved(false); }} />
+        <OfficeSections profile={profile} part="location" onChange={changeProfile} />
+        <HolidayEditor holidays={profile.holidays} onChange={(holidays) => changeProfile({ ...profile, holidays })} />
         </div>
         <div className={step === 3 ? "space-y-4" : "hidden"}>
-        <Area label="Services, separated by commas" maxLength={FIELD_LIMITS.services} required error={issueFor(issues, "services")} hint={found.services} value={draft.services.join(", ")} placeholder="Cleanings, crowns, implants" onChange={(value) => changeDraft({ ...draft, services: splitList(value) })} />
-        <ServiceChecklist choices={profile.serviceChoices} onChange={(serviceChoices) => { setProfile({ ...profile, serviceChoices }); setDirty(true); setSaved(false); }} />
-        <OfficeSections profile={profile} part="patients" onChange={(next) => { setProfile(next); setDirty(true); setSaved(false); }} />
+        <Area label="Services, separated by commas" maxLength={FIELD_LIMITS.services} required error={issueFor(issues, "services")} hint={found.services} value={servicesText} placeholder="Cleanings, crowns, implants" onChange={(value) => { setServicesText(value); changeDraft({ ...draft, services: splitList(value) }); }} />
+        <ServiceChecklist choices={profile.serviceChoices} onChange={(serviceChoices) => changeProfile({ ...profile, serviceChoices })} />
+        <OfficeSections profile={profile} part="patients" onChange={changeProfile} />
         </div>
         <div className={step === 4 ? "space-y-4" : "hidden"}>
-        <Area label="Insurance accepted, separated by commas" maxLength={FIELD_LIMITS.insurance} value={draft.insurance.join(", ")} placeholder="Delta Dental, Cigna" onChange={(value) => changeDraft({ ...draft, insurance: splitList(value) })} />
-        <OfficeSections profile={profile} part="insurance" onChange={(next) => { setProfile(next); setDirty(true); setSaved(false); }} />
+        <Area label="Insurance accepted, separated by commas" maxLength={FIELD_LIMITS.insurance} value={insuranceText} placeholder="Delta Dental, Cigna" onChange={(value) => { setInsuranceText(value); changeDraft({ ...draft, insurance: splitList(value) }); }} />
+        <OfficeSections profile={profile} part="insurance" onChange={changeProfile} />
         </div>
         <div className={step === 5 ? "space-y-4" : "hidden"}>
         <Area label="How patients should book" maxLength={FIELD_LIMITS.booking} value={draft.bookingNote} placeholder="Call the office to schedule" onChange={(bookingNote) => changeDraft({ ...draft, bookingNote })} />
-        <OfficeSections profile={profile} part="booking" onChange={(next) => { setProfile(next); setDirty(true); setSaved(false); }} />
+        <OfficeSections profile={profile} part="booking" onChange={changeProfile} />
         </div>
         <div className={step === 6 ? "space-y-4" : "hidden"}>
-        <OfficeSections profile={profile} part="people" onChange={(next) => { setProfile(next); setDirty(true); setSaved(false); }} />
-        <OfficeSections profile={profile} part="leads" onChange={(next) => { setProfile(next); setDirty(true); setSaved(false); }} />
+        <OfficeSections profile={profile} part="people" onChange={changeProfile} />
+        <OfficeSections profile={profile} part="leads" onChange={changeProfile} />
         </div>
         <div className={step === 7 ? "" : "hidden"}>
-          <p className="text-sm text-muted-foreground">Review the meter above. Save and continue turns the chat on once the required fields are filled.</p>
+          {step === 7 && <><CoverageMeter input={{ ...draft, profile }} /><p className="mt-4 text-sm text-muted-foreground">You can add more information later. After activation, we’ll show you how to test and install DGTL.</p></>}
         </div>
         <div className={step === 2 ? "" : "hidden"}>
           <HoursGrid week={week} onChange={(nextWeek) => { setWeek(nextWeek); changeDraft({ ...draft, hours: hoursTextFromWeek(nextWeek) }); }} />
           {issueFor(issues, "hours") && <p className="text-sm text-destructive">{issueFor(issues, "hours")}</p>}
           {!issueFor(issues, "hours") && found.hours && <p className="text-xs text-muted-foreground">Found on your site — please check</p>}
         </div>
-      </form>
-      <div className="dgtl-actionbar fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background">
-        <div className="max-w-xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-          <p className={`text-sm ${error ? "text-destructive" : "text-muted-foreground"}`} role="status">
-            {error || (saved ? "Saved" : dirty ? "Saving…" : "Review the details, then save.")}
-            {saved && !dirty && !error && <> <Link to="/dashboard" className="font-medium text-primary">Back to dashboard</Link></>}
-          </p>
-          <div className="flex items-center gap-2">
-            <Button type="button" variant="outline" onClick={() => moveStep(step - 1)} disabled={busy || step === 0}>Back</Button>
-            <Button type="button" variant="outline" onClick={saveDraft} disabled={busy || !clinicId}>Save draft</Button>
-            {step < WIZARD_STEPS.length - 1 ? (
-              <Button type="button" onClick={() => moveStep(step + 1)} disabled={busy || !clinicId}>Next</Button>
-            ) : (
-              <Button type="submit" form="office-form" disabled={busy || !clinicId || issues.length > 0}>{busy ? "Saving…" : "Save and continue"}</Button>
-            )}
-          </div>
+      </fieldset></form>
+      <div className="setup-actions">
+        <div className="setup-buttons">
+          {step > 0 && <Button type="button" variant="outline" onClick={() => moveStep(step - 1)} disabled={busy}>Back</Button>}
+          {step < WIZARD_STEPS.length - 1 ? (
+            <Button type="button" onClick={() => moveStep(step + 1)} disabled={busy}>{step === 0 ? "Continue" : "Next"}</Button>
+          ) : (
+            <Button type="submit" form="office-form" disabled={busy || !active || issues.length > 0}>{busy ? "Saving…" : "Activate and continue"}</Button>
+          )}
         </div>
+        <div className="setup-save"><button type="button" className="text-sm text-primary underline" onClick={saveDraft} disabled={busy}>Save draft</button><span role="status" className="text-sm text-muted-foreground">{saved && !dirty && !error ? "Saved" : ""}</span></div>
       </div>
     </AppShell>
   );
