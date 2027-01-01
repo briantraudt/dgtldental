@@ -65,8 +65,8 @@ export default function Ask() {
       </form>
       <div className="dgtl-qa-footer mt-8">
         <h2 className="text-lg font-medium">Run a dental office?</h2>
-        <p className="mt-2 text-sm text-muted-foreground">Put DGTL on your site. $99 a month per location, 14-day free trial, no setup fee.</p>
-        <Link to="/signup" className="mt-4 inline-flex rounded-xl bg-primary px-4 py-2 text-sm text-primary-foreground">Put DGTL on your site</Link>
+        <p className="mt-2 text-sm text-muted-foreground">Answer routine patient questions and collect callback requests on your dental website, 24/7. 14 days free, then $99/month per location. No setup fee. Card required.</p>
+        <Link to="/signup" className="mt-4 inline-flex rounded-xl bg-primary px-4 py-2 text-sm text-primary-foreground">Start free trial</Link>
       </div>
     </AppShell>
   );

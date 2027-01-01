@@ -77,18 +77,18 @@ export function ConversationDemo({ trackInteraction = false }: { trackInteractio
   return (
     <section className="patient-demo" id="product" aria-label="Try the DGTL AI assistant">
       <div className="demo-header">
-        <div className="demo-identity"><div className="demo-mark" aria-hidden="true"><img src={toothIcon} alt="" /></div><div><h2>AI front desk</h2><p>Sample dental practice</p></div></div>
+        <div className="demo-identity"><div className="demo-mark" aria-hidden="true"><img src={toothIcon} alt="" /></div><div><h2>Try the AI assistant</h2><p>Sample dental practice</p></div></div>
         {messages.length > 0 && <button className="demo-reset" type="button" onClick={reset} aria-label="Start a new conversation" title="New conversation"><RotateCcw size={17} strokeWidth={1.7} aria-hidden="true" /></button>}
       </div>
       <div ref={scrollRef} className="demo-messages" role="log" aria-label="Demo conversation" aria-live="polite">
-        <div className="demo-message assistant"><p>Hi! I’m your virtual dental front desk. How can I help you today?</p></div>
+        <div className="demo-message assistant"><p>Hi! How can I help? Ask me about our hours, insurance or services.</p></div>
         {messages.map((message, index) => <div key={index} className={`demo-message ${message.role}`}><span className="demo-sr-only">{message.role === "assistant" ? "DGTL: " : "You: "}</span><p>{message.content}</p></div>)}
         {busy && <div className="demo-message assistant demo-thinking" role="status"><span className="demo-dot" aria-hidden="true" />Thinking…</div>}
       </div>
       <div className="demo-composer-area">
         {error && <p className="demo-error" role="alert">{error}</p>}
         <form className="demo-composer" onSubmit={send}>
-          <textarea ref={inputRef} aria-label="Ask a patient question" placeholder="Ask a patient question…" rows={2} value={question} maxLength={QUESTION_LIMIT} disabled={busy} onChange={event => setQuestion(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} />
+          <textarea ref={inputRef} aria-label="Ask a patient question" placeholder="Ask a question…" rows={2} value={question} maxLength={QUESTION_LIMIT} disabled={busy} onChange={event => setQuestion(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} />
           <button type="submit" className="demo-send" disabled={busy || !question.trim()} aria-label={busy ? "Waiting for response" : "Send question"}><ArrowUp size={21} strokeWidth={2} aria-hidden="true" /></button>
         </form>
         <p className="demo-disclaimer">Demo only. Please don’t share personal or health details.</p>
@@ -116,8 +116,8 @@ export default function ProductExperience() {
       <main id="main" className="home-main frame">
         <section className="hero" aria-labelledby="hero-title">
           <div className="hero-copy">
-            <h1 id="hero-title">Your dental front desk, 24/7.</h1>
-            <p className="hero-description">AI answers routine questions about your practice and captures callback requests on your website.</p>
+            <h1 id="hero-title">Fewer routine calls. More time for patients.</h1>
+            <p className="hero-description">Automatically answer routine patient questions and collect callback requests on your dental website, 24/7.</p>
             <div className="hero-actions" id="pricing">
               <Link className="primary-action" to={signupHref} onClick={trackTrialClick}>{signupLabel}</Link>
               {!session && <div className="hero-terms"><p>14 days free, then $99/month per location.</p><p>No setup fee. Card required. Cancel before trial ends.</p></div>}
@@ -125,7 +125,7 @@ export default function ProductExperience() {
           </div>
           <ConversationDemo trackInteraction />
         </section>
-        <p className="setup-line" id="how-it-works">Import your website info. Review it. Add one snippet.</p>
+        <p className="setup-line" id="how-it-works">Import your practice info. Review it. Add DGTL to your website.</p>
       </main>
       <footer className="frame site-footer">
         <nav aria-label="Footer"><Link to="/ask">Dental Q&amp;A</Link><a href="mailto:hello@dgtldental.com">Contact</a><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link>{session && <button type="button" onClick={logout}>Log out</button>}</nav>
