@@ -1,103 +1,76 @@
-/* DGTL — quiet, editorial public homepage. Product styles remain scoped. */
+/* DGTL — one compact, mobile-first product page. */
 .dgtl-home {
   --ink: #23313b;
   --muted: #52616a;
   --paper: #fcfbf8;
-  --line: #d9dedc;
+  --line: #dde1df;
   --blue: #233f55;
-  --blue-hover: #31576f;
-  --gutter: clamp(22px, 5.1vw, 76px);
+  --gutter: clamp(20px,5vw,64px);
+  display: flex;
+  flex-direction: column;
   min-height: 100dvh;
   min-width: 0;
   color: var(--ink);
   background: var(--paper);
   color-scheme: light;
-  font: 400 16px/1.55 "DGTL Sans", "Helvetica Neue", Arial, sans-serif;
+  font: 400 16px/1.5 "DGTL Sans", "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 .dgtl-home * { box-sizing: border-box; }
-.dgtl-home :is(h1,h2,h3,p,ol) { margin: 0; }
-.dgtl-home ol { padding: 0; list-style: none; }
+.dgtl-home :is(h1,p) { margin: 0; }
 .dgtl-home a { color: inherit; text-decoration: none; }
 .dgtl-home button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 .dgtl-home img { display: block; max-width: 100%; }
-.dgtl-home :is(a,button,select):focus-visible { outline: 2px solid #176e83; outline-offset: 4px; }
-.dgtl-home .frame { width: 100%; max-width: 1240px; padding-inline: var(--gutter); margin-inline: auto; }
+.dgtl-home :is(a,button,select):focus-visible { outline: 2px solid #176e83; outline-offset: 3px; }
+.dgtl-home .frame { width: 100%; max-width: 1160px; padding-inline: var(--gutter); margin-inline: auto; }
 .dgtl-home .skip { position: absolute; top: 8px; left: -1000px; background: white; padding: 10px 16px; z-index: 5; }
 .dgtl-home .skip:focus { left: 12px; }
-.dgtl-home :is(#product,#pricing,#how-it-works) { scroll-margin-top: 30px; }
-.dgtl-home .navline { display: flex; align-items: center; justify-content: space-between; min-height: 86px; gap: 24px; }
+.dgtl-home :is(#product,#pricing,#how-it-works) { scroll-margin-top: 24px; }
+.dgtl-home .navline { display: flex; align-items: center; justify-content: space-between; min-height: 72px; gap: 16px; }
 .dgtl-home .brand { flex: none; display: inline-flex; align-items: center; min-height: 44px; }
-.dgtl-home .brand img { width: 115px; height: auto; mix-blend-mode: multiply; }
-.dgtl-home .header-actions { display: flex; align-items: center; gap: 28px; font-size: 14px; }
-.dgtl-home .header-actions a { display: inline-flex; align-items: center; min-height: 44px; white-space: nowrap; }
+.dgtl-home .brand img { width: 108px; height: auto; mix-blend-mode: multiply; }
+.dgtl-home .header-actions a { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; white-space: nowrap; }
 .dgtl-home .header-actions a:hover, .dgtl-home .site-footer :is(a,button):hover { text-decoration: underline; text-underline-offset: 4px; }
-.dgtl-home .hero { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,.85fr); align-items: center; gap: clamp(42px,6vw,96px); padding-block: clamp(64px,8vw,112px) clamp(72px,9vw,120px); }
+.dgtl-home .home-main { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.dgtl-home .hero { display: grid; grid-template-columns: minmax(0,1.1fr) minmax(0,.9fr); align-items: center; gap: clamp(34px,6vw,78px); padding-block: clamp(36px,5vw,68px); }
 .dgtl-home .hero-copy { min-width: 0; }
-.dgtl-home h1, .dgtl-home .setup h2, .dgtl-home .bottom-trial h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; letter-spacing: -.055em; line-height: 1.045; text-wrap: balance; }
-.dgtl-home h1 { max-width: 650px; font-size: clamp(54px,6.1vw,84px); }
-.dgtl-home .hero-description { max-width: 430px; margin-top: 24px; color: var(--muted); font-size: 18px; line-height: 1.57; }
-.dgtl-home .hero-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 13px; margin-top: 28px; }
-.dgtl-home .primary-action { display: inline-flex; align-items: center; justify-content: center; width: fit-content; max-width: 100%; min-height: 48px; padding: 13px 25px; border-radius: 5px; background: var(--blue); color: white; font-size: 15px; line-height: 1.4; font-weight: 700; text-align: center; transition: background .15s ease; }
-.dgtl-home .primary-action:hover { background: var(--blue-hover); color: white; }
-.dgtl-home .hero-terms { color: var(--muted); font-size: 13px; line-height: 1.45; }
-/* One real interaction, without fake dashboard chrome or stacked cards. */
-.dgtl-home .patient-demo { background: #edf1ef; border-radius: 9px; padding: clamp(22px,3vw,34px); min-width: 0; }
-.dgtl-home .demo-heading { display: flex; flex-direction: column; gap: 3px; padding-bottom: 25px; }
-.dgtl-home .demo-heading h2 { font-size: 17px; font-weight: 700; letter-spacing: -.02em; }
-.dgtl-home .demo-heading > span { font-size: 12px; color: var(--muted); }
-.dgtl-home .demo-conversation { display: grid; gap: 18px; min-height: 205px; align-content: start; }
-.dgtl-home .demo-conversation > div { min-width: 0; display: grid; gap: 5px; }
-.dgtl-home .message-speaker { font-size: 11px; font-weight: 700; color: var(--muted); }
-.dgtl-home .demo-conversation p { font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
-.dgtl-home .patient-message { justify-self: end; max-width: 88%; }
-.dgtl-home .patient-message .message-speaker { text-align: right; }
-.dgtl-home .patient-message p { padding: 11px 14px; color: #fff; background: var(--blue); border-radius: 10px 10px 2px 10px; }
-.dgtl-home .assistant-message { justify-self: start; max-width: 94%; }
-.dgtl-home .assistant-message p { padding: 11px 14px; background: #fff; border-radius: 10px 10px 10px 2px; }
-.dgtl-home .demo-controls { display: grid; gap: 6px; padding-top: 16px; margin-top: 12px; border-top: 1px solid #d4dcd8; }
-.dgtl-home .demo-controls label { color: var(--muted); font-size: 12px; }
-.dgtl-home .demo-controls select { display: block; width: 100%; max-width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid #b9c7c1; border-radius: 5px; background-color: #fcfdfc; color: var(--ink); font: inherit; font-size: 16px; cursor: pointer; }
-.dgtl-home .setup { display: grid; grid-template-columns: minmax(0,.9fr) minmax(0,1fr); align-items: start; gap: clamp(40px,6vw,96px); padding-block: 48px 66px; border-top: 1px solid var(--line); }
-.dgtl-home .setup h2, .dgtl-home .bottom-trial h2 { font-size: clamp(33px,3.7vw,50px); }
-.dgtl-home .setup-intro p { margin-top: 13px; font-size: 16px; color: var(--muted); max-width: 330px; }
-.dgtl-home .setup-steps { display: grid; gap: 21px; }
-.dgtl-home .setup-steps h3 { font-size: 16px; font-weight: 700; }
-.dgtl-home .setup-steps p { margin-top: 2px; font-size: 14px; color: var(--muted); }
-.dgtl-home .bottom-trial { display: flex; justify-content: space-between; align-items: center; gap: 22px; padding-block: 42px; border-top: 1px solid var(--line); }
-.dgtl-home .bottom-trial h2 { font-size: 34px; }
-.dgtl-home .bottom-trial p { max-width: 430px; color: var(--muted); font-size: 13px; margin-top: 8px; }
-.dgtl-home .bottom-trial .primary-action { flex: none; }
-.dgtl-home .site-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; padding-block: 18px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
-.dgtl-home .site-footer nav { display: flex; gap: 0 20px; flex-wrap: wrap; }
+.dgtl-home h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; letter-spacing: -.05em; line-height: 1.06; font-size: clamp(48px,5.3vw,72px); text-wrap: balance; max-width: 600px; }
+.dgtl-home .hero-description { max-width: 380px; margin-top: 16px; color: var(--muted); font-size: 17px; line-height: 1.5; }
+.dgtl-home .hero-actions { display: grid; justify-items: start; gap: 9px; margin-top: 22px; }
+.dgtl-home .primary-action { display: inline-flex; align-items: center; justify-content: center; max-width: 100%; min-height: 48px; padding: 12px 23px; border-radius: 5px; background: var(--blue); color: white; font-size: 15px; line-height: 1.4; font-weight: 700; text-align: center; transition: background .15s ease; }
+.dgtl-home .primary-action:hover { background: #31576f; color: white; }
+.dgtl-home .hero-terms { color: var(--muted); font-size: 12px; line-height: 1.55; }
+.dgtl-home .hero-terms p + p { font-size: 11px; }
+/* The sample question is the control; don't duplicate it as a chat bubble. */
+.dgtl-home .patient-demo { background: #edf1ef; border-radius: 8px; padding: clamp(18px,2.6vw,28px); min-width: 0; }
+.dgtl-home .demo-label { display: block; font-size: 13px; font-weight: 700; color: var(--ink); margin-bottom: 9px; }
+.dgtl-home .patient-demo select { display: block; width: 100%; max-width: 100%; min-width: 0; min-height: 46px; padding: 9px 10px; border: 1px solid #bdc9c4; border-radius: 5px; background-color: white; color: var(--ink); font: inherit; font-size: 16px; cursor: pointer; }
+.dgtl-home .demo-answer { min-width: 0; min-height: 90px; margin-top: 15px; }
+.dgtl-home .demo-answer > span { display: block; font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 3px; }
+.dgtl-home .demo-answer p { font-size: 15px; line-height: 1.48; overflow-wrap: anywhere; max-width: 100%; }
+.dgtl-home .setup-line { padding-block: 15px 21px; margin: 0; border-top: 1px solid var(--line); color: var(--muted); text-align: center; font-size: 13px; line-height: 1.5; text-wrap: balance; }
+.dgtl-home .site-footer { display: flex; justify-content: center; padding-block: 6px max(6px,env(safe-area-inset-bottom)); border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.dgtl-home .site-footer nav { display: flex; justify-content: center; gap: 0 20px; flex-wrap: wrap; }
 .dgtl-home .site-footer nav :is(a,button) { display: inline-flex; align-items: center; padding: 0; min-height: 44px; }
 @media (max-width: 800px) {
-  .dgtl-home .navline { min-height: 68px; }
-  .dgtl-home .brand img { width: 102px; }
-  .dgtl-home .header-actions { gap: 16px; }
-  .dgtl-home .desktop-link { display: none !important; }
-  .dgtl-home .hero { grid-template-columns: minmax(0,1fr); gap: 34px; padding-block: 39px 46px; max-width: 610px; }
+  .dgtl-home .navline { min-height: 60px; }
+  .dgtl-home .brand img { width: 96px; }
+  .dgtl-home .home-main { max-width: 530px; justify-content: flex-start; }
+  .dgtl-home .hero { grid-template-columns: minmax(0,1fr); gap: 24px; padding-block: 25px 25px; }
   .dgtl-home .hero-copy { text-align: center; }
-  .dgtl-home h1 { max-width: 490px; margin-inline: auto; font-size: clamp(39px,10vw,58px); }
-  .dgtl-home .hero-description { font-size: 16px; line-height: 1.5; margin: 17px auto 0; max-width: 420px; }
-  .dgtl-home .hero-actions { align-items: center; margin-top: 22px; gap: 11px; }
-  .dgtl-home .hero-terms { font-size: 12px; }
-  .dgtl-home .patient-demo { padding: 20px; }
-  .dgtl-home .demo-heading { padding-bottom: 16px; }
-  .dgtl-home .demo-conversation { min-height: 0; gap: 13px; }
-  .dgtl-home .demo-conversation p { font-size: 14px; }
-  .dgtl-home .demo-controls { margin-top: 18px; padding-top: 13px; }
-  .dgtl-home .setup { grid-template-columns: minmax(0,1fr); gap: 24px; padding-block: 30px 38px; }
-  .dgtl-home .setup h2, .dgtl-home .bottom-trial h2 { font-size: 34px; }
-  .dgtl-home .setup-intro p { font-size: 15px; margin-top: 8px; }
-  .dgtl-home .setup-steps { gap: 17px; }
-  .dgtl-home .bottom-trial { align-items: flex-start; flex-direction: column; gap: 17px; padding-block: 29px 34px; }
-  .dgtl-home .site-footer { align-items: flex-start; flex-direction: column; gap: 0; padding-block: 17px; }
+  .dgtl-home h1 { font-size: clamp(38px,10vw,52px); max-width: 460px; margin-inline: auto; }
+  .dgtl-home .hero-description { font-size: 16px; margin: 12px auto 0; max-width: 350px; }
+  .dgtl-home .hero-actions { justify-items: center; margin-top: 18px; gap: 8px; }
+  .dgtl-home .primary-action { min-width: min(100%,180px); }
+  .dgtl-home .patient-demo { padding: 16px; }
+  .dgtl-home .demo-answer { min-height: 0; margin-top: 10px; }
+  .dgtl-home .demo-answer p { font-size: 14px; }
+  .dgtl-home .setup-line { font-size: 12px; padding-block: 13px 17px; }
   .dgtl-home .site-footer nav { gap: 0 15px; }
 }
-@media(max-width: 365px) {
-  .dgtl-home { --gutter: 18px; }
-  .dgtl-home h1 { font-size: 36px; }
-  .dgtl-home .patient-demo { padding: 16px; }
+@media (max-width: 365px) {
+  .dgtl-home { --gutter: 16px; }
+  .dgtl-home h1 { font-size: 35px; }
+  .dgtl-home .patient-demo { padding: 14px; }
 }
-@media (prefers-reduced-motion: reduce) { .dgtl-home .primary-action { transition: none; } }
+@media(prefers-reduced-motion: reduce) { .dgtl-home .primary-action { transition: none; } }
