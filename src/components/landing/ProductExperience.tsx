@@ -1,32 +1,97 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowUp, RotateCcw } from "lucide-react";
 import { Link } from "react-router-dom";
 import logo from "@/assets/dgtl-logo.png";
+import toothIcon from "@/assets/tooth-icon.png";
 import { useSession } from "@/lib/account";
 import { supabase } from "@/integrations/supabase/client";
 import { trackEvent } from "@/lib/tracking";
 import "./ProductExperience.css";
 
-const topics = [
-  { question: "Can I schedule a visit?", answer: "I can help you request a callback. Leave your name and a phone number or email, and our team can help you schedule." },
-  { question: "Are you open on Saturdays?", answer: "We're open Monday–Friday, 8 AM–5 PM. We're closed on weekends." },
-  { question: "Do you accept my insurance?", answer: "I can help with insurance plans listed by our office. Please contact the team to confirm your specific coverage." },
-  { question: "How can I pay my bill?", answer: "Use your practice's secure billing page, if available, or call the office. Please don't share card details in chat." },
-  { question: "What is a routine cleaning?", answer: "A hygienist typically removes plaque and tartar, then polishes your teeth. Your dental team can explain what to expect." },
-] as const;
+type DemoMessage = { role: "user" | "assistant"; content: string };
+const QUESTION_LIMIT = 500;
 
 export function ConversationDemo({ trackInteraction = false }: { trackInteraction?: boolean } = {}) {
-  const [index, setIndex] = useState(0);
+  const [question, setQuestion] = useState("");
+  const [messages, setMessages] = useState<DemoMessage[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const requestRef = useRef<AbortController | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => () => requestRef.current?.abort(), []);
+  useEffect(() => {
+    const node = scrollRef.current;
+    if (node) node.scrollTop = node.scrollHeight;
+  }, [messages, busy, error]);
+
+  async function send(event?: React.FormEvent) {
+    event?.preventDefault();
+    const value = question.trim();
+    if (!value || requestRef.current) return;
+    const controller = new AbortController();
+    requestRef.current = controller;
+    const previous = messages.slice(-6);
+    setMessages([...previous, { role: "user", content: value }]);
+    setQuestion("");
+    setError("");
+    setBusy(true);
+    if (trackInteraction) void trackEvent("homepage_demo_message");
+    try {
+      const response = await fetch("/api/demo/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: value, history: previous }),
+        signal: controller.signal,
+      });
+      const data = await response.json().catch(() => null);
+      if (controller.signal.aborted) return;
+      if (!response.ok || typeof data?.reply !== "string" || !data.reply.trim()) {
+        throw new Error(typeof data?.error === "string" ? data.error : "The assistant couldn't answer. Please try again.");
+      }
+      setMessages([...previous, { role: "user", content: value }, { role: "assistant", content: data.reply }]);
+      if (trackInteraction && data.source === "ai") void trackEvent("homepage_demo_answer");
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      setMessages(previous);
+      setQuestion(value);
+      setError(err instanceof Error ? err.message : "The assistant couldn't answer. Please try again.");
+    } finally {
+      if (requestRef.current === controller) {
+        requestRef.current = null;
+        setBusy(false);
+      }
+    }
+  }
+
+  function reset() {
+    requestRef.current?.abort();
+    requestRef.current = null;
+    setMessages([]);
+    setQuestion("");
+    setError("");
+    setBusy(false);
+    inputRef.current?.focus();
+  }
 
   return (
-    <section className="patient-demo" id="product" aria-label="Interactive sample conversation">
-      <label className="demo-label" htmlFor="demo-topic">Try a sample patient question</label>
-      <select id="demo-topic" value={index} onChange={(event) => { setIndex(Number(event.target.value)); if (trackInteraction) void trackEvent("homepage_demo_select"); }}>
-        {topics.map(({ question }, i) => <option key={question} value={i}>{question}</option>)}
-      </select>
-      <div className="demo-answer" role="region" aria-label="Sample answer" aria-live="polite">
-        <span>DGTL</span>
-        <p>{topics[index].answer}</p>
-        {index === 0 && <p className="demo-handoff">Callback requests appear in your dashboard.</p>}
+    <section className="patient-demo" id="product" aria-label="Try the DGTL AI assistant">
+      <div className="demo-header">
+        <div className="demo-identity"><div className="demo-mark" aria-hidden="true"><img src={toothIcon} alt="" /></div><div><h2>AI front desk</h2><p>Sample dental practice</p></div></div>
+        {messages.length > 0 && <button className="demo-reset" type="button" onClick={reset} aria-label="Start a new conversation" title="New conversation"><RotateCcw size={17} strokeWidth={1.7} aria-hidden="true" /></button>}
+      </div>
+      <div ref={scrollRef} className="demo-messages" role="log" aria-label="Demo conversation" aria-live="polite">
+        <div className="demo-message assistant"><p>Hi! I’m your virtual dental front desk. How can I help you today?</p></div>
+        {messages.map((message, index) => <div key={index} className={`demo-message ${message.role}`}><span className="demo-sr-only">{message.role === "assistant" ? "DGTL: " : "You: "}</span><p>{message.content}</p></div>)}
+        {busy && <div className="demo-message assistant demo-thinking" role="status"><span className="demo-dot" aria-hidden="true" />Thinking…</div>}
+      </div>
+      <div className="demo-composer-area">
+        {error && <p className="demo-error" role="alert">{error}</p>}
+        <form className="demo-composer" onSubmit={send}>
+          <textarea ref={inputRef} aria-label="Ask a patient question" placeholder="Ask a patient question…" rows={2} value={question} maxLength={QUESTION_LIMIT} disabled={busy} onChange={event => setQuestion(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} />
+          <button type="submit" className="demo-send" disabled={busy || !question.trim()} aria-label={busy ? "Waiting for response" : "Send question"}><ArrowUp size={21} strokeWidth={2} aria-hidden="true" /></button>
+        </form>
+        <p className="demo-disclaimer">Demo only. Please don’t share personal or health details.</p>
       </div>
     </section>
   );

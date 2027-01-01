@@ -1,5 +1,5 @@
 import { readEnv } from "./env.js";
-import { corsHeaders, handleAsk, handleCheckout, handleConfirm, handleInstallCheck, handlePortal, handlePreviewChat, handleScrape, handleSetupNudges, handleSetupReminder, handleUnsubscribeNudges, handleWebhook, handleWidgetChat, handleWidgetHeader, handleWidgetLead, type RequestContext } from "./handlers.js";
+import { corsHeaders, handleAsk, handleCheckout, handleConfirm, handleDemoChat, handleInstallCheck, handlePortal, handlePreviewChat, handleScrape, handleSetupNudges, handleSetupReminder, handleUnsubscribeNudges, handleWebhook, handleWidgetChat, handleWidgetHeader, handleWidgetLead, type RequestContext } from "./handlers.js";
 
 type NodeRequest = {
   method?: string;
@@ -130,5 +130,6 @@ export const routes = {
   "/api/nudges/unsubscribe": jsonRoute(handleUnsubscribeNudges),
   "/api/cron/setup-reminders": cronRoute(),
   "/api/ask": jsonRoute(handleAsk),
+  "/api/demo/chat": jsonRoute(handleDemoChat),
 };
 

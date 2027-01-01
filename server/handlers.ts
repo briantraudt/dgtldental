@@ -1,5 +1,6 @@
 import type Stripe from "stripe";
 import { answerFromKnowledge, type Knowledge } from "./answer.js";
+import { demoChat } from "./demo.js";
 import {
   customerIdFromCharge,
   idOf,
@@ -516,6 +517,10 @@ async function deliverLeadEmail(
     });
     return "skipped";
   }
+}
+
+export async function handleDemoChat(env: Env, req: RequestContext): Promise<ApiResult> {
+  return demoChat(env, req, (bucket, limit, seconds) => allowRate(env, bucket, limit, seconds));
 }
 
 export async function handleAsk(env: Env, req: RequestContext): Promise<ApiResult> {
