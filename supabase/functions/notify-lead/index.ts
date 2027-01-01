@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { callbackNotification, isDGTLCallbackFrom } from "../_shared/callback-notification.ts";
+import { callbackNotification, isDGTLCallbackFrom, callbackIdempotencyKey } from "../_shared/callback-notification.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -45,7 +45,7 @@ serve(async (req) => {
       .eq("clinic_id", lead.clinic_id)
       .maybeSingle();
 
-    if (!clinic?.email) throw new Error("Practice email is missing.");
+    if (!clinic?.email?.trim()) throw new Error("Practice email is missing.");
 
     const resendKey = Deno.env.get("RESEND_API_KEY");
     if (!resendKey) throw new Error("RESEND_API_KEY is not set");
@@ -59,10 +59,11 @@ serve(async (req) => {
         headers: {
           Authorization: `Bearer ${resendKey}`,
           "Content-Type": "application/json",
+          "Idempotency-Key": await callbackIdempotencyKey(lead.id, clinic.email),
         },
         body: JSON.stringify({
           from: resendFrom,
-          to: [clinic.email],
+          to: [clinic.email.trim()],
           ...callbackNotification,
         }),
       });

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { callbackNotification, isDGTLCallbackFrom } from "../supabase/functions/_shared/callback-notification.ts";
+import { callbackNotification, isDGTLCallbackFrom, callbackIdempotencyKey } from "../supabase/functions/_shared/callback-notification.ts";
 
 const raw = readFileSync(new URL("../supabase/functions/notify-lead/index.ts", import.meta.url), "utf8");
 const body = raw.replace(/^import .*;\r?\n/gm, "");
@@ -16,6 +16,7 @@ function fixture(options: { status?: string; age?: number; missingClinic?: boole
   const selects: { table: string; fields: string; filters: Record<string, unknown> }[] = [];
   const updates: { table: string; value: Record<string, unknown>; filters: Record<string, unknown> }[] = [];
   const payloads: Record<string, unknown>[] = [];
+  const keys: string[] = [];
   const client = { from(table: string) {
     let update: { table: string; value: Record<string, unknown>; filters: Record<string, unknown> } | undefined;
     const filters: Record<string, unknown> = {};
@@ -36,15 +37,16 @@ function fixture(options: { status?: string; age?: number; missingClinic?: boole
   let handler: ((req: Request) => Promise<Response>) | undefined;
   const injectedFetch = async (_url: string, init: RequestInit) => {
     payloads.push(JSON.parse(String(init.body)));
+    keys.push(new Headers(init.headers).get("Idempotency-Key") || "");
     if (options.throwTransport) throw new Error("SYNTHETIC_PRIVATE_TRANSPORT_DETAIL");
     return new Response(options.httpStatus && options.httpStatus >= 400 ? "SYNTHETIC_PRIVATE_PROVIDER_DETAIL" : null, {status: options.httpStatus ?? 200});
   };
-  new Function("serve", "createClient", "callbackNotification", "isDGTLCallbackFrom", "Deno", "fetch", body)(
+  new Function("serve", "createClient", "callbackNotification", "isDGTLCallbackFrom", "callbackIdempotencyKey", "Deno", "fetch", body)(
     (fn: (req: Request) => Promise<Response>) => { handler = fn; }, () => client,
-    callbackNotification, isDGTLCallbackFrom, {env: {get: (name: string) => name === "RESEND_FROM" ? (options.from ?? "DGTL Dental <hello@dgtldental.com>") : "synthetic-value"}}, injectedFetch);
+    callbackNotification, isDGTLCallbackFrom, callbackIdempotencyKey, {env: {get: (name: string) => name === "RESEND_FROM" ? (options.from ?? "DGTL Dental <hello@dgtldental.com>") : "synthetic-value"}}, injectedFetch);
   assert.ok(handler);
   const request = (extra: Record<string, unknown> = {}) => handler!(new Request("https://example.com/synthetic", {method:"POST", body:JSON.stringify({leadId:lead.id, ...extra})}));
-  return {request, selects, updates, payloads};
+  return {request, selects, updates, payloads, keys};
 }
 
 test("edge callback success sends dashboard-only copy and marks exact synthetic lead sent", async () => {
@@ -110,4 +112,15 @@ test("unknown lead does not attempt provider delivery", async () => {
   const f=fixture({noLead:true});const res=await f.request();
   assert.equal(res.status,500);assert.deepEqual(await res.json(),{error:"Lead not found."});
   assert.equal(f.payloads.length,0);
+});
+
+test("edge retries and direct transport use the same opaque key for the same saved callback", async () => {
+  const f = fixture();
+  assert.equal((await f.request()).status, 200);
+  assert.equal((await f.request()).status, 200);
+  assert.equal(f.keys.length, 2);
+  assert.equal(f.keys[0], f.keys[1]);
+  assert.equal(f.keys[0], await callbackIdempotencyKey("synthetic-lead", "practice@example.com"));
+  assert.match(f.keys[0], /^dgtl-callback\/[a-f0-9]{64}$/);
+  assert.doesNotMatch(f.keys[0], /synthetic-lead|practice@example\.com/);
 });

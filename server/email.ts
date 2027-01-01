@@ -1,5 +1,5 @@
 import type { Env } from "./env.js";
-import { callbackNotification, isDGTLCallbackFrom } from "../supabase/functions/_shared/callback-notification.ts";
+import { callbackNotification, isDGTLCallbackFrom, callbackIdempotencyKey } from "../supabase/functions/_shared/callback-notification.ts";
 
 function escapeHtml(value: string): string {
   return value
@@ -31,21 +31,24 @@ export async function sendSetupReminder(
 
 export async function sendLeadEmail(
   env: Env,
-  input: { to: string },
+  input: { to: string; leadId: string },
 ): Promise<{ ok: boolean; error?: string }> {
   if (!env.resendApiKey) return { ok: false, error: "RESEND_API_KEY is not set" };
   if (!isDGTLCallbackFrom(env.resendFrom)) return { ok: false, error: "DGTL callback sender is not configured" };
   if (!input.to.trim()) return { ok: false, error: "Practice email is missing" };
+  if (!input.leadId?.trim()) return { ok: false, error: "Callback notification route is missing" };
   try {
+    const key = await callbackIdempotencyKey(input.leadId, input.to);
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${env.resendApiKey}`,
         "Content-Type": "application/json",
+        "Idempotency-Key": key,
       },
       body: JSON.stringify({
         from: env.resendFrom,
-        to: [input.to],
+        to: [input.to.trim()],
         ...callbackNotification,
       }),
     });

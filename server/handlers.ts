@@ -482,7 +482,7 @@ async function deliverLeadEmail(
   if (env.resendApiKey) {
     let failed = recipients.length ? "" : "Practice email is missing";
     for (const to of recipients) {
-      const sent = await sendLeadEmail(env, { to });
+      const sent = await sendLeadEmail(env, { to, leadId: lead.id });
       if (!sent.ok) failed = sent.error || "failed";
     }
     await rpc(env, "mark_lead_email", {

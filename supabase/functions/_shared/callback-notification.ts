@@ -11,3 +11,12 @@ export function isDGTLCallbackFrom(value: string | undefined): boolean {
   const normalized = (value || "").trim().toLowerCase();
   return normalized === "hello@dgtldental.com" || normalized === "dgtl dental <hello@dgtldental.com>";
 }
+
+// Resend honors the same key for 24 hours within one sending account.
+// Hash the saved request and recipient, without sending raw IDs or emails in headers.
+export async function callbackIdempotencyKey(leadId: string, to: string): Promise<string> {
+  if (!leadId.trim() || !to.trim()) throw new Error("Callback notification route is missing");
+  const input = new TextEncoder().encode(JSON.stringify([leadId.trim(), to.trim()]));
+  const hash = await crypto.subtle.digest("SHA-256", input);
+  return "dgtl-callback/" + Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, "0")).join("");
+}
