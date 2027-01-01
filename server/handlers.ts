@@ -14,7 +14,6 @@ import { sendLeadEmail, sendSetupReminder } from "./email.js";
 import { officeIssues } from "../src/lib/office-fields.js";
 import { answerEducation } from "./education.js";
 import { fail, type ApiResult, type Env } from "./env.js";
-import { REDACTED_VISITOR_TEXT, redactLeadReason, redactVisitorText } from "./guard.js";
 import { scrapePractice, fetchPublicHtml } from "./scrape.js";
 import { requireUser, rpc } from "./supabase.js";
 
@@ -368,13 +367,13 @@ export async function handleWidgetChat(env: Env, req: RequestContext): Promise<A
   if (!allowed) return fail(429, "This chat is busy. Please call the office.");
 
   const answer = answerFromKnowledge(asKnowledge(loaded as Record<string, unknown>), message);
-  const stored = redactVisitorText(message);
+  // Retain turn counts without persisting visitor or generated response text.
   await rpc(env, "record_widget_turn", {
     p_secret: env.billingSecret,
     p_clinic_id: clinicId,
     p_session_id: sessionId,
-    p_message: stored || REDACTED_VISITOR_TEXT,
-    p_response: answer.text.slice(0, 2000),
+    p_message: "[Office FAQ inquiry]",
+    p_response: "[Office FAQ response]",
   });
 
   return {
@@ -388,13 +387,27 @@ export async function handleWidgetChat(env: Env, req: RequestContext): Promise<A
 
 const CONTACT = /@|\d{3}[\s.-]?\d{3}[\s.-]?\d{4}|\(\d{3}\)/;
 
+// Old widgets may still send a free-text reason. Keep only one of these
+// fixed administrative purposes, never the original text.
+function callbackPurpose(value: string): string {
+  switch (value.toLowerCase()) {
+    case "new patient":
+    case "new patient inquiry": return "New patient inquiry";
+    case "insurance":
+    case "insurance question": return "Insurance question";
+    case "office information": return "Office information";
+    default: return "General callback request";
+  }
+}
+
 export async function handleWidgetLead(env: Env, req: RequestContext): Promise<ApiResult> {
   const clinicId = String(req.body.clinicId || "").slice(0, 80);
   const name = String(req.body.name || "").trim().slice(0, 80);
   const contact = String(req.body.contact || "").trim().slice(0, 160);
-  const reason = redactLeadReason(String(req.body.reason || ""));
+  const requestedPurpose = String(req.body.reason || "").trim();
+  const purpose = callbackPurpose(requestedPurpose);
   const sessionId = String(req.body.sessionId || "").slice(0, 80);
-  if (!clinicId || !name || !contact || !reason) return fail(400, "Name, contact, and a reason are required.");
+  if (!clinicId || !name || !contact || !requestedPurpose) return fail(400, "Name, contact, and a callback purpose are required.");
   if (!CONTACT.test(contact)) return fail(400, "Enter an email address or phone number.");
 
   const lead = (await rpc(env, "record_visitor_lead", {
@@ -402,13 +415,13 @@ export async function handleWidgetLead(env: Env, req: RequestContext): Promise<A
     p_clinic_id: clinicId,
     p_name: name,
     p_contact: contact,
-    p_reason: reason,
+    p_reason: purpose,
     p_session_id: sessionId,
   })) as { id: string; notifyEmail: string; practiceName: string; extraEmails?: string } | null;
 
   if (!lead?.id) return fail(404, "This office's assistant is not active.");
 
-  const emailed = await deliverLeadEmail(env, lead, { name, contact, reason });
+  const emailed = await deliverLeadEmail(env, lead);
   return { status: 200, body: { ok: true, email: emailed } };
 }
 
@@ -463,20 +476,13 @@ export async function handleSetupReminder(env: Env, req: RequestContext): Promis
 
 async function deliverLeadEmail(
   env: Env,
-  lead: { id: string; notifyEmail: string; practiceName: string; extraEmails?: string },
-  visitor: { name: string; contact: string; reason: string },
+  lead: { id: string; notifyEmail: string; extraEmails?: string },
 ): Promise<string> {
   const recipients = [...new Set([lead.notifyEmail, ...(lead.extraEmails || "").split(",")].map((item) => item.trim()).filter(Boolean))];
   if (env.resendApiKey) {
-    let failed = "";
+    let failed = recipients.length ? "" : "Practice email is missing";
     for (const to of recipients) {
-      const sent = await sendLeadEmail(env, {
-        to,
-        practiceName: lead.practiceName,
-        visitorName: visitor.name,
-        contact: visitor.contact,
-        reason: visitor.reason,
-      });
+      const sent = await sendLeadEmail(env, { to, leadId: lead.id });
       if (!sent.ok) failed = sent.error || "failed";
     }
     await rpc(env, "mark_lead_email", {
@@ -498,21 +504,24 @@ async function deliverLeadEmail(
       },
       body: JSON.stringify({ leadId: lead.id }),
     });
-    if (response.ok) return "sent";
-    const detail = await response.text();
+    if (response.ok) {
+      // A skipped or ambiguous fallback response is not a successful send.
+      const result = await response.json().catch(() => null);
+      return result?.ok === true && result?.skipped !== true ? "sent" : "skipped";
+    }
     await rpc(env, "mark_lead_email", {
       p_secret: env.billingSecret,
       p_lead_id: lead.id,
       p_status: "failed",
-      p_error: detail.slice(0, 300) || `notify-lead ${response.status}`,
+      p_error: `notify-lead ${response.status}`,
     });
     return "failed";
-  } catch (error) {
+  } catch {
     await rpc(env, "mark_lead_email", {
       p_secret: env.billingSecret,
       p_lead_id: lead.id,
       p_status: "skipped",
-      p_error: error instanceof Error ? error.message : "email not configured",
+      p_error: "Notification transport failed",
     });
     return "skipped";
   }
